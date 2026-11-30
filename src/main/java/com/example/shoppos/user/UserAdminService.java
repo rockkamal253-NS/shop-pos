@@ -51,6 +51,7 @@ public class UserAdminService {
         if (rawPassword == null || rawPassword.length() < 8 || rawPassword.length() > 72) {
             throw new BusinessRuleException("Password must be between 8 and 72 characters.");
         }
+        PasswordPolicy.validateMaxBytes(rawPassword);
         if (role == null) {
             throw new BusinessRuleException("Role is required.");
         }
@@ -74,6 +75,7 @@ public class UserAdminService {
         if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 72) {
             throw new BusinessRuleException("Password must be between 8 and 72 characters.");
         }
+        PasswordPolicy.validateMaxBytes(newPassword);
 
         target.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(target);
