@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.common.web.BusinessRuleException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +39,15 @@ public class AccountService {
             if (!binding.hasFieldErrors("newPassword")) {
                 binding.rejectValue("newPassword", "newPassword.length", "New password must be between 8 and 72 characters.");
             }
-        } else if (passwordEncoder.matches(newPassword, user.getPassword())) {
-            binding.rejectValue("newPassword", "newPassword.sameAsCurrent", "New password must differ from current password.");
+        } else {
+            try {
+                PasswordPolicy.validateMaxBytes(newPassword);
+                if (passwordEncoder.matches(newPassword, user.getPassword())) {
+                    binding.rejectValue("newPassword", "newPassword.sameAsCurrent", "New password must differ from current password.");
+                }
+            } catch (BusinessRuleException e) {
+                binding.rejectValue("newPassword", "newPassword.bytes", e.getMessage());
+            }
         }
 
         if (!newPassword.equals(confirmPassword)) {

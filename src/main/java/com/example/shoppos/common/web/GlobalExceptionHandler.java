@@ -12,6 +12,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -30,30 +31,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public Object handleDataIntegrity(HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
-        String message = "This record is referenced by other data and cannot be changed or removed.";
-        if (isHtmx(request)) {
-            response.setHeader("HX-Reswap", "none");
-            Toasts.send(response, message, "error");
-            return ResponseEntity.ok().build();
-        }
-        ra.addFlashAttribute("toastError", message);
-        return redirectBack(request);
+        return friendlyError("This record is referenced by other data and cannot be changed or removed.", request, response, ra);
     }
 
     @ExceptionHandler(BusinessRuleException.class)
     public Object handleBusinessRule(BusinessRuleException e, HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
-        if (isHtmx(request)) {
-            response.setHeader("HX-Reswap", "none");
-            Toasts.send(response, e.getMessage(), "error");
-            return ResponseEntity.ok().build();
-        }
-        ra.addFlashAttribute("toastError", e.getMessage());
-        return redirectBack(request);
+        return friendlyError(e.getMessage(), request, response, ra);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public Object handleOptimisticLock(HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
-        String message = "Someone else updated this record just now. Please try again.";
+        return friendlyError("Someone else updated this record just now. Please try again.", request, response, ra);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Object handleTypeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
+        String name = e.getName() != null && !e.getName().isBlank() ? e.getName() : "parameter";
+        return friendlyError("Invalid value for \"" + name + "\".", request, response, ra);
+    }
+
+    private Object friendlyError(String message, HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
         if (isHtmx(request)) {
             response.setHeader("HX-Reswap", "none");
             Toasts.send(response, message, "error");
