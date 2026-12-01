@@ -96,6 +96,9 @@ public class SaleService {
         boolean cash = cart.getPaymentMethod() == PaymentMethod.CASH;
         SalePricing.Totals totals = SalePricing.compute(subtotal, cart.getDiscountType(),
                 cart.getDiscountValue(), cash ? cart.getCashTendered() : null);
+        if (subtotal.compareTo(CartService.MAX_AMOUNT) > 0 || totals.total().compareTo(CartService.MAX_AMOUNT) > 0) {
+            throw new BusinessRuleException("This sale is too large for one transaction. Split it into two sales.");
+        }
         if (cash && (cart.getCashTendered() == null || totals.changeDue().signum() < 0)) {
             throw new BusinessRuleException("Cash tendered is less than the total.");
         }

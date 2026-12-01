@@ -10,6 +10,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
@@ -46,6 +47,18 @@ class ErrorPagesTest {
         mvc.perform(get("/sales").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(view().name("error/500"))
-                .andExpect(content().string(containsString("An unexpected error occurred. The problem has been logged.")));
+                .andExpect(content().string(containsString("An unexpected error occurred. The problem has been logged.")))
+                .andExpect(content().string(not(containsString("boom"))))
+                .andExpect(content().string(not(containsString("RuntimeException"))));
+    }
+
+    @Test
+    void forbiddenPageDoesNotLeakStackTraceOrClassName() throws Exception {
+        mvc.perform(get("/admin/users").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(not(containsString("AccessDeniedException"))))
+                .andExpect(content().string(not(containsString("com.example.shoppos"))))
+                .andExpect(content().string(not(containsString("org.springframework"))))
+                .andExpect(content().string(not(containsString("\tat "))));
     }
 }

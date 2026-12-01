@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     public static final int PAGE_SIZE = 20;
+    private static final int MAX_QUERY_LENGTH = 100;
 
     private final ProductRepository products;
     private final CategoryRepository categories;
@@ -38,6 +39,9 @@ public class ProductService {
     @Transactional(readOnly = true)
     public Page<Product> search(String query, int page) {
         String q = (query == null || query.isBlank()) ? null : query.trim();
+        if (q != null && q.length() > MAX_QUERY_LENGTH) {
+            q = q.substring(0, MAX_QUERY_LENGTH);
+        }
         return products.search(q, PageRequest.of(page, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "name")));
     }
 
