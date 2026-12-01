@@ -27,6 +27,7 @@ public class CartService {
     public static final String SESSION_KEY = "posCart";
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999.99");
     private static final int MAX_RESULTS = 24;
+    private static final int MAX_QUERY_LENGTH = 100;
 
     private final ProductRepository products;
     private final int maxDiscountPercent;
@@ -55,17 +56,25 @@ public class CartService {
         session.removeAttribute(SESSION_KEY);
     }
 
+    private static String normalizeQuery(String query) {
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        String trimmed = query.trim();
+        return trimmed.length() > MAX_QUERY_LENGTH ? trimmed.substring(0, MAX_QUERY_LENGTH) : trimmed;
+    }
+
     /** Product grid for the register: newest first match, limited to a page. */
     @Transactional(readOnly = true)
     public List<Product> searchResults(String query) {
-        String q = (query == null || query.isBlank()) ? null : query.trim();
+        String q = normalizeQuery(query);
         return products.search(q, PageRequest.of(0, MAX_RESULTS, Sort.by(Sort.Direction.ASC, "name"))).getContent();
     }
 
     @Transactional(readOnly = true)
     public Optional<Product> findByBarcodeOrSku(String term) {
-        String t = term == null ? "" : term.trim();
-        if (t.isEmpty()) {
+        String t = normalizeQuery(term);
+        if (t == null) {
             return Optional.empty();
         }
         return products.findByBarcode(t).or(() -> products.findBySkuIgnoreCase(t));
