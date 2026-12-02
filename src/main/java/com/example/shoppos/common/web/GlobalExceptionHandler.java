@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,14 @@ import java.net.URI;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * @ModelAttribute methods do not run for exception handlers, so the error pages
+     * (which use the normal layout) get the user, role and menu flags from here.
+     * Null when the handler is built by hand in a standalone test.
+     */
+    @Autowired(required = false)
+    private CurrentUserAdvice currentUserAdvice;
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public Object handleDataIntegrity(HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
@@ -64,7 +74,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNoResource(NoResourceFoundException e, HttpServletRequest request, Model model) {
         log.debug("Static resource not found: {}", request.getRequestURI());
-        model.addAttribute("currentPath", request.getRequestURI());
+        addPageChrome(model, request);
         return "error/404";
     }
 
@@ -72,8 +82,17 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public String handleUnexpected(Exception e, HttpServletRequest request, Model model) {
         log.error("Unhandled exception", e);
-        model.addAttribute("currentPath", request.getRequestURI());
+        addPageChrome(model, request);
         return "error/500";
+    }
+
+    private void addPageChrome(Model model, HttpServletRequest request) {
+        if (currentUserAdvice != null) {
+            currentUserAdvice.addCommonAttributes(model,
+                    SecurityContextHolder.getContext().getAuthentication(), request);
+        } else {
+            model.addAttribute("currentPath", request.getRequestURI());
+        }
     }
 
     private boolean isHtmx(HttpServletRequest request) {
