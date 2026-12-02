@@ -1,6 +1,6 @@
 # ShopPOS — Cashier + Inventory for a small shop
 
-Spring Boot 3 + Thymeleaf + HTMX point-of-sale with stock tracking. H2 file DB (dev), PostgreSQL-ready (prod).
+Spring Boot 4 + Thymeleaf + HTMX point-of-sale with stock tracking. H2 file DB (dev), PostgreSQL-ready (prod).
 
 ## Run
 
