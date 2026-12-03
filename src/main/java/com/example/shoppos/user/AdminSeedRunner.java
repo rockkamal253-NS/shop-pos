@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.common.web.BusinessRuleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,6 +57,13 @@ public class AdminSeedRunner implements ApplicationRunner {
         }
         if (isProd && "admin123".equals(password)) {
             throw new IllegalStateException("APP_ADMIN_PASSWORD must not be the default value");
+        }
+        if (isProd) {
+            try {
+                PasswordPolicy.validate(password, username, Role.ADMIN);
+            } catch (BusinessRuleException e) {
+                throw new IllegalStateException("APP_ADMIN_PASSWORD is too weak: " + e.getMessage(), e);
+            }
         }
 
         users.save(new User(username, passwordEncoder.encode(password), displayName, Role.ADMIN));

@@ -57,13 +57,13 @@ class UserAdminServiceTest {
         when(userRepository.existsByUsername("cashier1")).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        User created = userAdminService.createUser("cashier1", "Cashier One", "password123", Role.CASHIER);
+        User created = userAdminService.createUser("cashier1", "Cashier One", "SecretPassword123", Role.CASHIER);
 
         assertThat(created.getUsername()).isEqualTo("cashier1");
         assertThat(created.getDisplayName()).isEqualTo("Cashier One");
         assertThat(created.getRole()).isEqualTo(Role.CASHIER);
         assertThat(created.isEnabled()).isTrue();
-        assertThat(passwordEncoder.matches("password123", created.getPassword())).isTrue();
+        assertThat(passwordEncoder.matches("SecretPassword123", created.getPassword())).isTrue();
         verify(userRepository).save(any(User.class));
     }
 
@@ -183,13 +183,13 @@ class UserAdminServiceTest {
         for (int i = 0; i < 5; i++) {
             loginAttemptService.loginFailed("cashier1");
         }
-        assertThat(loginAttemptService.isLocked("cashier1")).isTrue();
+        assertThat(loginAttemptService.isLocked("cashier1", Role.CASHIER)).isTrue();
 
         when(userRepository.findById(2L)).thenReturn(Optional.of(target));
 
         userAdminService.resetPassword(1L, 2L, "newPassword123");
 
-        assertThat(loginAttemptService.isLocked("cashier1")).isFalse();
+        assertThat(loginAttemptService.isLocked("cashier1", Role.CASHIER)).isFalse();
         verify(userRepository).save(target);
         verify(userSessionService).expireSessionsAfterCommit("cashier1");
     }
@@ -271,5 +271,37 @@ class UserAdminServiceTest {
 
         assertThat(result).containsExactly(u1, u2);
         verify(userRepository).findAll(Sort.by(Sort.Direction.ASC, "id"));
+    }
+
+    @Test
+    void createUser_adminMinimumLengthAndBlockListEnforced() {
+        when(userRepository.existsByUsername("sec_admin")).thenReturn(false);
+
+        BusinessRuleException shortEx = assertThrows(BusinessRuleException.class,
+                () -> userAdminService.createUser("sec_admin", "Sec Admin", "Zq7xKp2mN9v", Role.ADMIN));
+        assertThat(shortEx.getMessage()).isEqualTo("Password must be at least 12 characters for an admin.");
+
+        assertThrows(BusinessRuleException.class,
+                () -> userAdminService.createUser("sec_admin", "Sec Admin", "password1234", Role.ADMIN));
+
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        User created = userAdminService.createUser("sec_admin", "Sec Admin", "Zq7xKp2mN9vL", Role.ADMIN);
+        assertThat(passwordEncoder.matches("Zq7xKp2mN9vL", created.getPassword())).isTrue();
+    }
+
+    @Test
+    void resetPassword_adminMinimumLengthAndBlockListEnforced() {
+        User targetAdmin = createUser(2L, "sec_admin", "OldStrongPass12", "Sec Admin", Role.ADMIN, true);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
+
+        BusinessRuleException shortEx = assertThrows(BusinessRuleException.class,
+                () -> userAdminService.resetPassword(1L, 2L, "Zq7xKp2mN9v"));
+        assertThat(shortEx.getMessage()).isEqualTo("Password must be at least 12 characters for an admin.");
+
+        assertThrows(BusinessRuleException.class,
+                () -> userAdminService.resetPassword(1L, 2L, "password1234"));
+
+        userAdminService.resetPassword(1L, 2L, "Zq7xKp2mN9vL");
+        assertThat(passwordEncoder.matches("Zq7xKp2mN9vL", targetAdmin.getPassword())).isTrue();
     }
 }

@@ -88,9 +88,34 @@ class AdminSeedRunnerTest {
     }
 
     @Test
+    void prodProfileWithWeakPasswordThrows() {
+        MockEnvironment env = new MockEnvironment();
+        env.setActiveProfiles("prod");
+        AdminSeedRunner runner = createRunner(env, "password1234");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> runner.run(new DefaultApplicationArguments()));
+        assertEquals("APP_ADMIN_PASSWORD is too weak: That password is too easy to guess. Choose a less common one.",
+                ex.getMessage());
+        verify(users, never()).save(any());
+    }
+
+    @Test
     void devProfileWithDefaultPasswordSavesUser() {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("dev");
+        when(passwordEncoder.encode("admin123")).thenReturn("encodedHash");
+
+        AdminSeedRunner runner = createRunner(env, "admin123");
+        runner.run(new DefaultApplicationArguments());
+
+        verify(users).save(any(User.class));
+    }
+
+    @Test
+    void testProfileWithDefaultPasswordSavesUser() {
+        MockEnvironment env = new MockEnvironment();
+        env.setActiveProfiles("test");
         when(passwordEncoder.encode("admin123")).thenReturn("encodedHash");
 
         AdminSeedRunner runner = createRunner(env, "admin123");

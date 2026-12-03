@@ -43,7 +43,7 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 4; i++) {
             service.loginFailed("user1");
         }
-        assertThat(service.isLocked("user1")).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isFalse();
     }
 
     @Test
@@ -51,7 +51,7 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             service.loginFailed("user1");
         }
-        assertThat(service.isLocked("user1")).isTrue();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isTrue();
     }
 
     @Test
@@ -59,13 +59,13 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             service.loginFailed("user1");
         }
-        assertThat(service.isLocked("user1")).isTrue();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isTrue();
 
         clock.advance(Duration.ofMinutes(9).plusSeconds(59));
-        assertThat(service.isLocked("user1")).isTrue();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isTrue();
 
         clock.advance(Duration.ofSeconds(2));
-        assertThat(service.isLocked("user1")).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isFalse();
     }
 
     @Test
@@ -76,7 +76,7 @@ class LoginAttemptServiceTest {
         service.loginSucceeded("user1");
 
         service.loginFailed("user1");
-        assertThat(service.isLocked("user1")).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isFalse();
     }
 
     @Test
@@ -87,9 +87,9 @@ class LoginAttemptServiceTest {
         service.loginFailed("  admin  ");
         service.loginFailed("admin");
 
-        assertThat(service.isLocked("admin")).isTrue();
-        assertThat(service.isLocked("ADMIN")).isTrue();
-        assertThat(service.isLocked(" Admin ")).isTrue();
+        assertThat(service.isLocked("admin", Role.CASHIER)).isTrue();
+        assertThat(service.isLocked("ADMIN", Role.CASHIER)).isTrue();
+        assertThat(service.isLocked(" Admin ", Role.CASHIER)).isTrue();
     }
 
     @Test
@@ -97,7 +97,7 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             service.loginFailed("unknown_user_123");
         }
-        assertThat(service.isLocked("unknown_user_123")).isTrue();
+        assertThat(service.isLocked("unknown_user_123", Role.CASHIER)).isTrue();
     }
 
     @Test
@@ -105,10 +105,10 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             service.loginFailed("user1");
         }
-        assertThat(service.isLocked("user1")).isTrue();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isTrue();
 
         service.reset();
-        assertThat(service.isLocked("user1")).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER)).isFalse();
     }
 
     @Test
@@ -126,12 +126,12 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             bounded.loginFailed("victim");
         }
-        assertThat(bounded.isLocked("victim")).isTrue();
+        assertThat(bounded.isLocked("victim", Role.CASHIER)).isTrue();
 
         for (int i = 0; i < 500; i++) {
             bounded.loginFailed("flooder_" + i);
         }
-        assertThat(bounded.isLocked("victim")).isTrue();
+        assertThat(bounded.isLocked("victim", Role.CASHIER)).isTrue();
         assertThat(bounded.trackedCount()).isEqualTo(50);
     }
 
@@ -148,10 +148,10 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 4; i++) {
             bounded.loginFailed("a");
         }
-        assertThat(bounded.isLocked("a")).isFalse();
+        assertThat(bounded.isLocked("a", Role.CASHIER)).isFalse();
 
         bounded.loginFailed("a");
-        assertThat(bounded.isLocked("a")).isTrue();
+        assertThat(bounded.isLocked("a", Role.CASHIER)).isTrue();
     }
 
     @Test
@@ -168,23 +168,23 @@ class LoginAttemptServiceTest {
         for (int i = 0; i < 5; i++) {
             bounded.loginFailed("u3");
         }
-        assertThat(bounded.isLocked("u1")).isTrue();
-        assertThat(bounded.isLocked("u2")).isTrue();
-        assertThat(bounded.isLocked("u3")).isTrue();
+        assertThat(bounded.isLocked("u1", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u2", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u3", Role.CASHIER)).isTrue();
 
         bounded.loginFailed("u4");
         assertThat(bounded.trackedCount()).isEqualTo(3);
-        assertThat(bounded.isLocked("u1")).isFalse();
-        assertThat(bounded.isLocked("u2")).isTrue();
-        assertThat(bounded.isLocked("u3")).isTrue();
-        assertThat(bounded.isLocked("u4")).isFalse();
+        assertThat(bounded.isLocked("u1", Role.CASHIER)).isFalse();
+        assertThat(bounded.isLocked("u2", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u3", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u4", Role.CASHIER)).isFalse();
 
         for (int i = 0; i < 4; i++) {
             bounded.loginFailed("u4");
         }
-        assertThat(bounded.isLocked("u4")).isTrue();
-        assertThat(bounded.isLocked("u2")).isTrue();
-        assertThat(bounded.isLocked("u3")).isTrue();
+        assertThat(bounded.isLocked("u4", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u2", Role.CASHIER)).isTrue();
+        assertThat(bounded.isLocked("u3", Role.CASHIER)).isTrue();
     }
 
     @Test
@@ -294,8 +294,8 @@ class LoginAttemptServiceTest {
 
         bounded.loginFailed("fresh");
         assertThat(bounded.trackedCount()).isEqualTo(2);
-        assertThat(bounded.isLocked("older")).isFalse();
-        assertThat(bounded.isLocked("newer")).isTrue();
+        assertThat(bounded.isLocked("older", Role.CASHIER)).isFalse();
+        assertThat(bounded.isLocked("newer", Role.CASHIER)).isTrue();
     }
 
     @Test
