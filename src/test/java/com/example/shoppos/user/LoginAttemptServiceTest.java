@@ -132,7 +132,7 @@ class LoginAttemptServiceTest {
             bounded.loginFailed("flooder_" + i);
         }
         assertThat(bounded.isLocked("victim")).isTrue();
-        assertThat(bounded.trackedCount()).isLessThanOrEqualTo(50);
+        assertThat(bounded.trackedCount()).isEqualTo(50);
     }
 
     @Test
@@ -159,7 +159,13 @@ class LoginAttemptServiceTest {
         LoginAttemptService bounded = new LoginAttemptService(clock, 5, 10, 3);
         for (int i = 0; i < 5; i++) {
             bounded.loginFailed("u1");
+        }
+        clock.advance(Duration.ofMinutes(1));
+        for (int i = 0; i < 5; i++) {
             bounded.loginFailed("u2");
+        }
+        clock.advance(Duration.ofMinutes(1));
+        for (int i = 0; i < 5; i++) {
             bounded.loginFailed("u3");
         }
         assertThat(bounded.isLocked("u1")).isTrue();
@@ -168,13 +174,15 @@ class LoginAttemptServiceTest {
 
         bounded.loginFailed("u4");
         assertThat(bounded.trackedCount()).isEqualTo(3);
+        assertThat(bounded.isLocked("u1")).isFalse();
+        assertThat(bounded.isLocked("u2")).isTrue();
+        assertThat(bounded.isLocked("u3")).isTrue();
         assertThat(bounded.isLocked("u4")).isFalse();
 
         for (int i = 0; i < 4; i++) {
             bounded.loginFailed("u4");
         }
-        assertThat(bounded.isLocked("u4")).isFalse();
-        assertThat(bounded.isLocked("u1")).isTrue();
+        assertThat(bounded.isLocked("u4")).isTrue();
         assertThat(bounded.isLocked("u2")).isTrue();
         assertThat(bounded.isLocked("u3")).isTrue();
     }
@@ -243,6 +251,99 @@ class LoginAttemptServiceTest {
                 new LoginAttemptService(clock, 5, 0));
         assertThrows(IllegalArgumentException.class, () ->
                 new LoginAttemptService(clock, 5, 10, 0));
+        assertThrows(IllegalArgumentException.class, () ->
+                new LoginAttemptService(clock, 5, 10, 100, 0));
+    }
+
+    @Test
+    void adminIsNeverHardLocked() {
+        for (int i = 0; i < 50; i++) {
+            service.loginFailed("admin");
+            clock.advance(Duration.ofSeconds(5));
+            assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+        }
+    }
+
+    @Test
+    void adminThrottleRejectsWithinWindowAndAllowsAfter() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("admin");
+        }
+        assertThat(service.isLocked("admin", Role.ADMIN)).isTrue();
+
+        clock.advance(Duration.ofSeconds(4));
+        assertThat(service.isLocked("admin", Role.ADMIN)).isTrue();
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+
+        service.loginSucceeded("admin");
+        assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+    }
+
+    @Test
+    void evictionOrderEvictsSoonestLockEnd() {
+        LoginAttemptService bounded = new LoginAttemptService(clock, 5, 10, 2);
+        for (int i = 0; i < 5; i++) {
+            bounded.loginFailed("older");
+        }
+        clock.advance(Duration.ofMinutes(2));
+        for (int i = 0; i < 5; i++) {
+            bounded.loginFailed("newer");
+        }
+
+        bounded.loginFailed("fresh");
+        assertThat(bounded.trackedCount()).isEqualTo(2);
+        assertThat(bounded.isLocked("older")).isFalse();
+        assertThat(bounded.isLocked("newer")).isTrue();
+    }
+
+    @Test
+    void firstSuccessAfterExpiryClearsCounter() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("cashier1");
+        }
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isTrue();
+
+        clock.advance(Duration.ofMinutes(10));
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isFalse();
+
+        service.loginSucceeded("cashier1");
+        service.loginFailed("cashier1");
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isFalse();
+    }
+
+    @Test
+    void highFailureCountWarnsOncePerMinute() {
+        logbackLogger = (Logger) LoggerFactory.getLogger(LoginAttemptService.class);
+        listAppender = new ListAppender<>();
+        listAppender.start();
+        logbackLogger.addAppender(listAppender);
+
+        for (int i = 0; i < 100; i++) {
+            service.loginFailed("target");
+        }
+        long guessingWarnings = listAppender.list.stream()
+                .filter(e -> e.getLevel() == Level.WARN)
+                .filter(e -> e.getFormattedMessage().contains("Possible guessing against user 'target'"))
+                .count();
+        assertThat(guessingWarnings).isZero();
+
+        service.loginFailed("target");
+        service.loginFailed("target");
+        guessingWarnings = listAppender.list.stream()
+                .filter(e -> e.getLevel() == Level.WARN)
+                .filter(e -> e.getFormattedMessage().contains("Possible guessing against user 'target'"))
+                .count();
+        assertThat(guessingWarnings).isEqualTo(1);
+
+        clock.advance(Duration.ofMinutes(1));
+        service.loginFailed("target");
+        guessingWarnings = listAppender.list.stream()
+                .filter(e -> e.getLevel() == Level.WARN)
+                .filter(e -> e.getFormattedMessage().contains("Possible guessing against user 'target'"))
+                .count();
+        assertThat(guessingWarnings).isEqualTo(2);
     }
 
     private static class MutableClock extends Clock {

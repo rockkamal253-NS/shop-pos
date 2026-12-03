@@ -18,9 +18,8 @@ public class AppUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        boolean nonLocked = !loginAttemptService.isLocked(username);
         return users.findByUsername(username)
-                .map(user -> new UserPrincipal(user, nonLocked))
+                .map(user -> new UserPrincipal(user, !loginAttemptService.isLocked(username, user.getRole())))
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user: " + username));
     }
 }
