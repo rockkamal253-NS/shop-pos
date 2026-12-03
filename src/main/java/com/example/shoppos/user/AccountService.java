@@ -21,7 +21,7 @@ public class AccountService {
 
     @Transactional
     public boolean changePassword(User user, PasswordChangeForm form, BindingResult binding) {
-        if (loginAttemptService.isLocked(user.getUsername())) {
+        if (loginAttemptService.isLocked(user.getUsername(), user.getRole())) {
             binding.rejectValue("currentPassword", "account.locked", "Account is temporarily locked. Try again later.");
             return false;
         }

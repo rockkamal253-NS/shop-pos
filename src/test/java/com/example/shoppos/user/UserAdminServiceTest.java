@@ -183,13 +183,13 @@ class UserAdminServiceTest {
         for (int i = 0; i < 5; i++) {
             loginAttemptService.loginFailed("cashier1");
         }
-        assertThat(loginAttemptService.isLocked("cashier1")).isTrue();
+        assertThat(loginAttemptService.isLocked("cashier1", Role.CASHIER)).isTrue();
 
         when(userRepository.findById(2L)).thenReturn(Optional.of(target));
 
         userAdminService.resetPassword(1L, 2L, "newPassword123");
 
-        assertThat(loginAttemptService.isLocked("cashier1")).isFalse();
+        assertThat(loginAttemptService.isLocked("cashier1", Role.CASHIER)).isFalse();
         verify(userRepository).save(target);
         verify(userSessionService).expireSessionsAfterCommit("cashier1");
     }

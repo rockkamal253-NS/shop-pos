@@ -57,10 +57,6 @@ public class LoginAttemptService {
         this.adminThrottleSeconds = adminThrottleSeconds;
     }
 
-    public synchronized boolean isLocked(String rawUsername) {
-        return isLocked(rawUsername, Role.CASHIER);
-    }
-
     public synchronized boolean isLocked(String rawUsername, Role role) {
         if (rawUsername == null) {
             return false;
@@ -106,8 +102,8 @@ public class LoginAttemptService {
         state.lastModified = now;
         if (state.failureCount >= maxAttempts && state.lockedUntil == null) {
             state.lockedUntil = now.plus(lockMinutes, ChronoUnit.MINUTES);
-            log.warn("Login lock started for user '{}' until {} after {} failed attempts",
-                    LogSanitizer.safe(key), state.lockedUntil, state.failureCount);
+            log.warn("Login failure limit reached for user '{}' ({} failed attempts); a cashier is locked until {}, an admin is throttled",
+                    LogSanitizer.safe(key), state.failureCount, state.lockedUntil);
         }
         if (state.failureCount > 100
                 && (state.lastGuessWarningAt == null || !now.isBefore(state.lastGuessWarningAt.plus(1, ChronoUnit.MINUTES)))) {

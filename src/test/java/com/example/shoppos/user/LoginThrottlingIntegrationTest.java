@@ -64,10 +64,10 @@ class LoginThrottlingIntegrationTest {
     }
 
     @Test
-    void fiveFailedLoginsLockUserAndCorrectPasswordFails() throws Exception {
-        String username = "throttle_admin_" + COUNTER.incrementAndGet();
+    void fiveFailedLoginsLockCashierAndCorrectPasswordFails() throws Exception {
+        String username = "throttle_cashier_" + COUNTER.incrementAndGet();
         String password = "SecretPassword123";
-        User user = users.save(new User(username, encoder.encode(password), "Test Admin", Role.ADMIN));
+        User user = users.save(new User(username, encoder.encode(password), "Test Cashier", Role.CASHIER));
         users.flush();
         String originalHash = user.getPassword();
 
@@ -81,7 +81,7 @@ class LoginThrottlingIntegrationTest {
                     .andExpect(redirectedUrl("/login?error"));
         }
 
-        assertThat(loginAttemptService.isLocked(username)).isTrue();
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
 
         // 6th attempt with CORRECT password still fails
         mvc.perform(post("/login")
@@ -112,7 +112,7 @@ class LoginThrottlingIntegrationTest {
                     .andExpect(redirectedUrl("/login?error"));
         }
 
-        assertThat(loginAttemptService.isLocked(username)).isFalse();
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isFalse();
 
         // 1 successful login resets counter
         mvc.perform(post("/login")
@@ -122,7 +122,7 @@ class LoginThrottlingIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/"));
 
-        assertThat(loginAttemptService.isLocked(username)).isFalse();
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isFalse();
     }
 
     @Test
@@ -143,7 +143,7 @@ class LoginThrottlingIntegrationTest {
                     .andExpect(model().attributeHasFieldErrors("form", "currentPassword"));
         }
 
-        assertThat(loginAttemptService.isLocked(username)).isTrue();
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
 
         // While locked, submitting correct password on /account/password is rejected as locked
         mvc.perform(post("/account/password")
@@ -271,7 +271,7 @@ class LoginThrottlingIntegrationTest {
                     .andExpect(redirectedUrl("/login?error"));
         }
 
-        assertThat(loginAttemptService.isLocked(username)).isTrue();
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
         mvc.perform(get("/login").param("error", ""))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Invalid username or password, or too many attempts. Try again later.")));
@@ -305,6 +305,53 @@ class LoginThrottlingIntegrationTest {
                         .param("password", newPassword))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void adminFailedCurrentPasswordAttemptsAreThrottledNotLocked() throws Exception {
+        String username = "throttle_acct_admin_" + COUNTER.incrementAndGet();
+        String password = "AdminSecretPass123";
+        String newPassword = "AdminNewSecretPass123";
+        User admin = users.save(new User(username, encoder.encode(password), "Account Admin", Role.ADMIN));
+        users.flush();
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/account/password")
+                            .with(user(new UserPrincipal(admin)))
+                            .with(csrf())
+                            .param("currentPassword", "WrongCurrent123")
+                            .param("newPassword", newPassword)
+                            .param("confirmPassword", newPassword))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attributeHasFieldErrors("form", "currentPassword"));
+        }
+
+        assertThat(loginAttemptService.isLocked(username, Role.ADMIN)).isTrue();
+
+        // 2 seconds later: still throttled
+        clock.advance(Duration.ofSeconds(2));
+        mvc.perform(post("/account/password")
+                        .with(user(new UserPrincipal(admin)))
+                        .with(csrf())
+                        .param("currentPassword", password)
+                        .param("newPassword", newPassword)
+                        .param("confirmPassword", newPassword))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrorCode("form", "currentPassword", "account.locked"));
+
+        // 3 more seconds (5s total): throttle lifted and password change succeeds
+        clock.advance(Duration.ofSeconds(3));
+        mvc.perform(post("/account/password")
+                        .with(user(new UserPrincipal(admin)))
+                        .with(csrf())
+                        .param("currentPassword", password)
+                        .param("newPassword", newPassword)
+                        .param("confirmPassword", newPassword))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+
+        User reloaded = users.findById(admin.getId()).orElseThrow();
+        assertThat(encoder.matches(newPassword, reloaded.getPassword())).isTrue();
     }
 
     private static class MutableClock extends Clock {
