@@ -135,4 +135,28 @@ class AccountServiceTest {
         assertThat(passwordEncoder.matches("newPassword123", user.getPassword())).isTrue();
         verify(userRepository).save(user);
     }
+
+    @Test
+    void adminMinimumLengthEnforcedOnChangePassword() {
+        User admin = new User("sec_admin", passwordEncoder.encode("OldStrongPass12"), "Sec Admin", Role.ADMIN);
+        PasswordChangeForm shortForm = new PasswordChangeForm("OldStrongPass12", "Zq7xKp2mN9v", "Zq7xKp2mN9v");
+        BindingResult shortBinding = new BeanPropertyBindingResult(shortForm, "form");
+
+        boolean shortResult = accountService.changePassword(admin, shortForm, shortBinding);
+
+        assertThat(shortResult).isFalse();
+        assertThat(shortBinding.hasFieldErrors("newPassword")).isTrue();
+        assertThat(shortBinding.getFieldError("newPassword").getDefaultMessage())
+                .isEqualTo("Password must be at least 12 characters for an admin.");
+        verify(userRepository, never()).save(admin);
+
+        PasswordChangeForm validForm = new PasswordChangeForm("OldStrongPass12", "Zq7xKp2mN9vL", "Zq7xKp2mN9vL");
+        BindingResult validBinding = new BeanPropertyBindingResult(validForm, "form");
+
+        boolean validResult = accountService.changePassword(admin, validForm, validBinding);
+
+        assertThat(validResult).isTrue();
+        assertThat(validBinding.hasErrors()).isFalse();
+        verify(userRepository).save(admin);
+    }
 }

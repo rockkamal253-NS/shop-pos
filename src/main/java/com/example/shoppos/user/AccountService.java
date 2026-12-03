@@ -41,12 +41,12 @@ public class AccountService {
             }
         } else {
             try {
-                PasswordPolicy.validateMaxBytes(newPassword);
+                PasswordPolicy.validate(newPassword, user.getUsername(), user.getRole());
                 if (passwordEncoder.matches(newPassword, user.getPassword())) {
                     binding.rejectValue("newPassword", "newPassword.sameAsCurrent", "New password must differ from current password.");
                 }
             } catch (BusinessRuleException e) {
-                binding.rejectValue("newPassword", "newPassword.bytes", e.getMessage());
+                binding.rejectValue("newPassword", "newPassword.policy", e.getMessage());
             }
         }
 

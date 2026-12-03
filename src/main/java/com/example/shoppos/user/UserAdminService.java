@@ -48,13 +48,10 @@ public class UserAdminService {
         if (trimmedDisplayName.length() > 100) {
             throw new BusinessRuleException("Display name must not exceed 100 characters.");
         }
-        if (rawPassword == null || rawPassword.length() < 8 || rawPassword.length() > 72) {
-            throw new BusinessRuleException("Password must be between 8 and 72 characters.");
-        }
-        PasswordPolicy.validateMaxBytes(rawPassword);
         if (role == null) {
             throw new BusinessRuleException("Role is required.");
         }
+        PasswordPolicy.validate(rawPassword, trimmedUsername, role);
 
         User user = new User(trimmedUsername, passwordEncoder.encode(rawPassword), trimmedDisplayName, role);
         return users.save(user);
@@ -72,10 +69,7 @@ public class UserAdminService {
             throw new BusinessRuleException("Use Change password for your own account.");
         }
 
-        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 72) {
-            throw new BusinessRuleException("Password must be between 8 and 72 characters.");
-        }
-        PasswordPolicy.validateMaxBytes(newPassword);
+        PasswordPolicy.validate(newPassword, target.getUsername(), target.getRole());
 
         target.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(target);

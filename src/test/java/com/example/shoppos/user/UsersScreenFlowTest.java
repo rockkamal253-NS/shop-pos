@@ -304,7 +304,7 @@ class UsersScreenFlowTest {
         User cashier = createUser("usf_utf8", "InitialPass123", Role.CASHIER);
         String originalHash = cashier.getPassword();
         String arabic40 = "\u0628".repeat(40);
-        String arabic36 = "\u0628".repeat(36);
+        String arabic36 = "\u0628\u062a".repeat(18);
         assertThat(arabic40.getBytes(StandardCharsets.UTF_8)).hasSize(80);
         assertThat(arabic36.getBytes(StandardCharsets.UTF_8)).hasSize(72);
 
