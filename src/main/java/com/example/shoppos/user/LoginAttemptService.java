@@ -24,30 +24,44 @@ public class LoginAttemptService {
     private final int maxAttempts;
     private final int lockMinutes;
     private final int maxTrackedUsernames;
+    private final int adminThrottleSeconds;
     private final Map<String, AttemptState> attempts = new LinkedHashMap<>(16, 0.75f, true);
-    private Instant lastCapWarningAt;
 
     public LoginAttemptService(Clock clock,
                                int maxAttempts,
                                int lockMinutes) {
-        this(clock, maxAttempts, lockMinutes, 10000);
+        this(clock, maxAttempts, lockMinutes, 10000, 5);
+    }
+
+    public LoginAttemptService(Clock clock,
+                               int maxAttempts,
+                               int lockMinutes,
+                               int maxTrackedUsernames) {
+        this(clock, maxAttempts, lockMinutes, maxTrackedUsernames, 5);
     }
 
     @Autowired
     public LoginAttemptService(Clock clock,
                                @Value("${app.security.max-login-attempts:5}") int maxAttempts,
                                @Value("${app.security.lock-minutes:10}") int lockMinutes,
-                               @Value("${app.security.max-tracked-usernames:10000}") int maxTrackedUsernames) {
-        if (maxAttempts < 1 || lockMinutes < 1 || maxTrackedUsernames < 1) {
-            throw new IllegalArgumentException("maxAttempts, lockMinutes, and maxTrackedUsernames must be >= 1");
+                               @Value("${app.security.max-tracked-usernames:10000}") int maxTrackedUsernames,
+                               @Value("${app.security.admin-throttle-seconds:5}") int adminThrottleSeconds) {
+        if (maxAttempts < 1 || lockMinutes < 1 || maxTrackedUsernames < 1 || adminThrottleSeconds < 1) {
+            throw new IllegalArgumentException(
+                    "maxAttempts, lockMinutes, maxTrackedUsernames, and adminThrottleSeconds must be >= 1");
         }
         this.clock = clock;
         this.maxAttempts = maxAttempts;
         this.lockMinutes = lockMinutes;
         this.maxTrackedUsernames = maxTrackedUsernames;
+        this.adminThrottleSeconds = adminThrottleSeconds;
     }
 
     public synchronized boolean isLocked(String rawUsername) {
+        return isLocked(rawUsername, Role.CASHIER);
+    }
+
+    public synchronized boolean isLocked(String rawUsername, Role role) {
         if (rawUsername == null) {
             return false;
         }
@@ -57,14 +71,16 @@ public class LoginAttemptService {
             return false;
         }
         Instant now = clock.instant();
-        if (state.lockedUntil != null) {
-            if (now.isBefore(state.lockedUntil)) {
-                return true;
-            }
+        if (state.lockedUntil != null && !now.isBefore(state.lockedUntil)) {
             attempts.remove(key);
             return false;
         }
-        return false;
+        if (role == Role.ADMIN) {
+            return state.failureCount >= maxAttempts
+                    && state.lastModified != null
+                    && now.isBefore(state.lastModified.plusSeconds(adminThrottleSeconds));
+        }
+        return state.lockedUntil != null && now.isBefore(state.lockedUntil);
     }
 
     public synchronized void loginFailed(String rawUsername) {
@@ -76,24 +92,7 @@ public class LoginAttemptService {
         AttemptState state = attempts.get(key);
         if (state == null) {
             if (attempts.size() >= maxTrackedUsernames) {
-                boolean evicted = false;
-                for (Iterator<Map.Entry<String, AttemptState>> it = attempts.entrySet().iterator(); it.hasNext(); ) {
-                    Map.Entry<String, AttemptState> entry = it.next();
-                    AttemptState s = entry.getValue();
-                    boolean locked = s.lockedUntil != null && now.isBefore(s.lockedUntil);
-                    if (!locked) {
-                        it.remove();
-                        evicted = true;
-                        break;
-                    }
-                }
-                if (!evicted) {
-                    if (lastCapWarningAt == null || !now.isBefore(lastCapWarningAt.plus(1, ChronoUnit.MINUTES))) {
-                        log.warn("Login attempt tracking capacity ({}) reached and all entries are locked; dropping failure for new username", maxTrackedUsernames);
-                        lastCapWarningAt = now;
-                    }
-                    return;
-                }
+                evictOne(now);
             }
             state = new AttemptState();
             attempts.put(key, state);
@@ -109,6 +108,31 @@ public class LoginAttemptService {
             state.lockedUntil = now.plus(lockMinutes, ChronoUnit.MINUTES);
             log.warn("Login lock started for user '{}' until {} after {} failed attempts",
                     LogSanitizer.safe(key), state.lockedUntil, state.failureCount);
+        }
+        if (state.failureCount > 100
+                && (state.lastGuessWarningAt == null || !now.isBefore(state.lastGuessWarningAt.plus(1, ChronoUnit.MINUTES)))) {
+            log.warn("Possible guessing against user '{}'", LogSanitizer.safe(key));
+            state.lastGuessWarningAt = now;
+        }
+    }
+
+    private void evictOne(Instant now) {
+        String soonestKey = null;
+        Instant soonestUntil = null;
+        for (Iterator<Map.Entry<String, AttemptState>> it = attempts.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, AttemptState> entry = it.next();
+            AttemptState s = entry.getValue();
+            if (s.lockedUntil == null || !now.isBefore(s.lockedUntil)) {
+                it.remove();
+                return;
+            }
+            if (soonestUntil == null || s.lockedUntil.isBefore(soonestUntil)) {
+                soonestUntil = s.lockedUntil;
+                soonestKey = entry.getKey();
+            }
+        }
+        if (soonestKey != null) {
+            attempts.remove(soonestKey);
         }
     }
 
@@ -135,5 +159,6 @@ public class LoginAttemptService {
         int failureCount;
         Instant lockedUntil;
         Instant lastModified;
+        Instant lastGuessWarningAt;
     }
 }

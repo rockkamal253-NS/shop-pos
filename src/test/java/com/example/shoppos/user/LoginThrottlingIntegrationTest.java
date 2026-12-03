@@ -2,13 +2,20 @@ package com.example.shoppos.user;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +47,21 @@ class LoginThrottlingIntegrationTest {
 
     @Autowired
     private LoginAttemptService loginAttemptService;
+
+    @Autowired
+    private UserAdminService userAdminService;
+
+    @Autowired
+    private MutableClock clock;
+
+    @TestConfiguration
+    static class TestClockConfig {
+        @Bean
+        @Primary
+        MutableClock testClock() {
+            return new MutableClock(Instant.parse("2026-11-22T10:00:00Z"), ZoneId.of("UTC"));
+        }
+    }
 
     @Test
     void fiveFailedLoginsLockUserAndCorrectPasswordFails() throws Exception {
@@ -147,5 +169,170 @@ class LoginThrottlingIntegrationTest {
         mvc.perform(get("/login").param("error", ""))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Invalid username or password, or too many attempts. Try again later.")));
+    }
+
+    @Test
+    void cashierLocksAfterFiveFailuresAndCorrectPasswordIsRejected() throws Exception {
+        String username = "throttle_cashier_" + COUNTER.incrementAndGet();
+        String password = "SecretPassword123";
+        users.save(new User(username, encoder.encode(password), "Test Cashier", Role.CASHIER));
+        users.flush();
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/login")
+                            .with(csrf())
+                            .param("username", username)
+                            .param("password", "WrongPass123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?error"));
+        }
+
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
+
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("password", password))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void adminIsNeverLockedAcrossFiftyFailuresSpacedFiveSecondsApart() throws Exception {
+        String username = "throttle_admin_50_" + COUNTER.incrementAndGet();
+        String password = "SecretPassword123";
+        users.save(new User(username, encoder.encode(password), "Test Admin", Role.ADMIN));
+        users.flush();
+
+        for (int i = 0; i < 50; i++) {
+            mvc.perform(post("/login")
+                            .with(csrf())
+                            .param("username", username)
+                            .param("password", "WrongPass123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?error"));
+            clock.advance(Duration.ofSeconds(5));
+        }
+
+        assertThat(loginAttemptService.isLocked(username, Role.ADMIN)).isFalse();
+
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("password", password))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void adminThrottleRejectsWithinFiveSecondsWithoutCountingAndAllowsAfter() throws Exception {
+        String username = "throttle_admin_delay_" + COUNTER.incrementAndGet();
+        String password = "SecretPassword123";
+        users.save(new User(username, encoder.encode(password), "Test Admin", Role.ADMIN));
+        users.flush();
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/login")
+                            .with(csrf())
+                            .param("username", username)
+                            .param("password", "WrongPass123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?error"));
+        }
+
+        // Attempt 2 seconds later with correct password is rejected identically and does not reset the 5s window
+        clock.advance(Duration.ofSeconds(2));
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("password", password))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+
+        // 3 more seconds (total 5s since last failure) -> allowed and logs in
+        clock.advance(Duration.ofSeconds(3));
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("password", password))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void unknownUsernameFollowsCashierRuleWithIdenticalErrorResponse() throws Exception {
+        String username = "unknown_user_" + COUNTER.incrementAndGet();
+        for (int i = 0; i < 6; i++) {
+            mvc.perform(post("/login")
+                            .with(csrf())
+                            .param("username", username)
+                            .param("password", "WrongPass123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?error"));
+        }
+
+        assertThat(loginAttemptService.isLocked(username)).isTrue();
+        mvc.perform(get("/login").param("error", ""))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Invalid username or password, or too many attempts. Try again later.")));
+    }
+
+    @Test
+    void adminResetPasswordClearsLock() throws Exception {
+        String username = "throttle_reset_pw_" + COUNTER.incrementAndGet();
+        String oldPassword = "SecretPassword123";
+        String newPassword = "NewSecretPassword123";
+        User cashier = users.save(new User(username, encoder.encode(oldPassword), "Locked Cashier", Role.CASHIER));
+        User admin = users.save(new User("reset_admin_" + COUNTER.incrementAndGet(), encoder.encode("AdminPass123"), "Admin", Role.ADMIN));
+        users.flush();
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/login")
+                            .with(csrf())
+                            .param("username", username)
+                            .param("password", "WrongPass123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?error"));
+        }
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
+
+        userAdminService.resetPassword(admin.getId(), cashier.getId(), newPassword);
+        assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isFalse();
+
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("password", newPassword))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    private static class MutableClock extends Clock {
+        private Instant now;
+        private final ZoneId zone;
+
+        MutableClock(Instant start, ZoneId zone) {
+            this.now = start;
+            this.zone = zone;
+        }
+
+        void advance(Duration duration) {
+            this.now = this.now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new MutableClock(now, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 }
