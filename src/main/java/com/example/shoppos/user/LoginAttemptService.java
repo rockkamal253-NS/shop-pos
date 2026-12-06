@@ -19,6 +19,7 @@ import java.util.Map;
 public class LoginAttemptService {
 
     private static final Logger log = LoggerFactory.getLogger(LoginAttemptService.class);
+    private static final int ADMIN_THROTTLE_MAX_SECONDS = 300;
 
     private final Clock clock;
     private final int maxAttempts;
@@ -74,7 +75,7 @@ public class LoginAttemptService {
         if (role == Role.ADMIN) {
             return state.failureCount >= maxAttempts
                     && state.lastModified != null
-                    && now.isBefore(state.lastModified.plusSeconds(adminThrottleSeconds));
+                    && now.isBefore(state.lastModified.plusSeconds(adminThrottleWaitSeconds(state.failureCount)));
         }
         return state.lockedUntil != null && now.isBefore(state.lockedUntil);
     }
@@ -145,6 +146,12 @@ public class LoginAttemptService {
 
     synchronized int trackedCount() {
         return attempts.size();
+    }
+
+    private long adminThrottleWaitSeconds(int failureCount) {
+        int exponent = Math.min(failureCount - maxAttempts, 10);
+        long wait = (long) adminThrottleSeconds << exponent;
+        return Math.min(wait, ADMIN_THROTTLE_MAX_SECONDS);
     }
 
     private String normalize(String username) {
