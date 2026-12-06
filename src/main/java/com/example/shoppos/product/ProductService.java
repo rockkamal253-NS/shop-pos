@@ -11,6 +11,7 @@ import com.example.shoppos.user.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +73,9 @@ public class ProductService {
     public Product update(Long id, ProductForm form) {
         validateUniqueness(form, id);
         Product product = get(id);
+        if (form.getVersion() != null && !form.getVersion().equals(product.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Product.class, id);
+        }
         Category category = categories.findById(form.getCategoryId())
                 .orElseThrow(() -> new NotFoundException("Category not found."));
 

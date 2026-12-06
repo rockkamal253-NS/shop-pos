@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -159,5 +160,55 @@ class ProductServiceTest {
         assertEquals(1, productService.search("SRC-100", 0).getTotalElements());
         assertEquals(1, productService.search("SRC-BC-100", 0).getTotalElements());
         assertEquals(0, productService.search("nonexistent-product-xyz", 0).getTotalElements());
+    }
+
+    @Test
+    void updateWithSameVersionSucceeds() {
+        Product created = productService.create(form("Original", "VER-SAME-SKU", "VER-SAME-BC"), admin);
+
+        ProductForm edit = form("Updated Name", "VER-SAME-SKU", "VER-SAME-BC");
+        edit.setSellPrice(new BigDecimal("11.25"));
+        edit.setVersion(created.getVersion());
+        productService.update(created.getId(), edit);
+        products.flush();
+
+        Product reloaded = products.findById(created.getId()).orElseThrow();
+        assertEquals("Updated Name", reloaded.getName());
+        assertEquals("11.25", reloaded.getSellPrice().toPlainString());
+    }
+
+    @Test
+    void updateWithStaleVersionThrowsAndKeepsFirstUpdate() {
+        Product created = productService.create(form("Original", "VER-STALE-SKU", "VER-STALE-BC"), admin);
+        Long oldVersion = created.getVersion();
+
+        ProductForm first = form("First Update", "VER-STALE-SKU", "VER-STALE-BC");
+        first.setSellPrice(new BigDecimal("10.00"));
+        first.setVersion(oldVersion);
+        productService.update(created.getId(), first);
+        products.flush();
+
+        ProductForm stale = form("Second Update", "VER-STALE-SKU", "VER-STALE-BC");
+        stale.setSellPrice(new BigDecimal("12.00"));
+        stale.setVersion(oldVersion);
+        assertThrows(OptimisticLockingFailureException.class,
+                () -> productService.update(created.getId(), stale));
+
+        Product reloaded = products.findById(created.getId()).orElseThrow();
+        assertEquals("First Update", reloaded.getName());
+        assertEquals("10.00", reloaded.getSellPrice().toPlainString());
+    }
+
+    @Test
+    void updateWithNullVersionSucceeds() {
+        Product created = productService.create(form("Original", "VER-NULL-SKU", "VER-NULL-BC"), admin);
+
+        ProductForm edit = form("Updated Without Version", "VER-NULL-SKU", "VER-NULL-BC");
+        edit.setVersion(null);
+        productService.update(created.getId(), edit);
+        products.flush();
+
+        Product reloaded = products.findById(created.getId()).orElseThrow();
+        assertEquals("Updated Without Version", reloaded.getName());
     }
 }

@@ -17,6 +17,7 @@
           th:object="${form}"
           class="card p-6">
         <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{version}">
 
         <div class="grid gap-5 md:grid-cols-2">
             <div class="md:col-span-2">
@@ -73,6 +74,7 @@
                 <input th:if="${!isEdit}" class="input num" type="number" min="0" th:field="*{stockQuantity}"
                        th:classappend="${#fields.hasErrors('stockQuantity')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
                 <input th:if="${isEdit}" class="input num" type="number" th:value="${product.stockQuantity}" disabled>
+                <input th:if="${isEdit}" type="hidden" th:field="*{stockQuantity}">
                 <span class="hint" th:if="${isEdit}">Change stock via the Stock page to keep the movement history accurate.</span>
                 <span class="field-error" th:if="${#fields.hasErrors('stockQuantity')}" th:errors="*{stockQuantity}"></span>
             </div>
