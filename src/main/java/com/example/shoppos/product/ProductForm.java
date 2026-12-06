@@ -16,6 +16,8 @@ public class ProductForm {
 
     private Long id;
 
+    private Long version;
+
     @NotBlank(message = "Product name is required.")
     @Size(max = 150, message = "Name must be at most 150 characters.")
     private String name;
@@ -59,6 +61,14 @@ public class ProductForm {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public String getName() {

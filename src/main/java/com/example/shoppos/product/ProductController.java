@@ -77,6 +77,7 @@ public class ProductController {
         Product product = products.get(id);
         ProductForm form = new ProductForm();
         form.setId(product.getId());
+        form.setVersion(product.getVersion());
         form.setName(product.getName());
         form.setSku(product.getSku());
         form.setBarcode(product.getBarcode());
