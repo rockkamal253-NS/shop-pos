@@ -19,12 +19,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -93,6 +95,7 @@ class PosControllerTest {
                 .andExpect(header().string("HX-Trigger", containsString("Stock just changed. Please review the cart and try again.")));
 
         verify(cartService, never()).clear(any());
+        verify(saleService, times(2)).completeSale(any(), any());
     }
 
     @Test
@@ -121,5 +124,103 @@ class PosControllerTest {
 
         verify(cartService).clear(session);
         verify(cartService, never()).view(any());
+    }
+
+    @Test
+    void checkoutRetriesOnceOnOptimisticLockFailureAndSucceeds() throws Exception {
+        Cart cart = new Cart();
+        cart.getItems().put(1L, 1);
+        User cashier = new User("cashier1", "hash", "Cashier One", Role.CASHIER);
+        UsernamePasswordAuthenticationToken auth = authFor(cashier);
+        MockHttpSession session = new MockHttpSession();
+
+        Sale sale = mock(Sale.class);
+        when(sale.getId()).thenReturn(42L);
+
+        when(cartService.getCart(any())).thenReturn(cart);
+        when(currentUserService.getCurrent(any())).thenReturn(cashier);
+        when(saleService.completeSale(any(), any()))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 1L))
+                .thenReturn(sale);
+
+        mockMvc.perform(post("/pos/checkout")
+                        .principal(auth)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(header().string("HX-Redirect", "/sales/42/receipt?print=1"))
+                .andExpect(content().string(emptyString()));
+
+        verify(cartService).clear(session);
+        verify(saleService, times(2)).completeSale(any(), any());
+    }
+
+    @Test
+    void checkoutRetriesOnceOnOptimisticLockFailureAndSurfacesInsufficientStock() throws Exception {
+        Cart cart = new Cart();
+        cart.getItems().put(1L, 1);
+        User cashier = new User("cashier1", "hash", "Cashier One", Role.CASHIER);
+        UsernamePasswordAuthenticationToken auth = authFor(cashier);
+        MockHttpSession session = new MockHttpSession();
+
+        when(cartService.getCart(any())).thenReturn(cart);
+        when(currentUserService.getCurrent(any())).thenReturn(cashier);
+        when(cartService.view(any())).thenReturn(emptyCartView());
+        when(saleService.completeSale(any(), any()))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 1L))
+                .thenThrow(new InsufficientStockException(List.of("Milk (need 2, left 1)")));
+
+        mockMvc.perform(post("/pos/checkout")
+                        .principal(auth)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("pos/fragments :: cartInner"))
+                .andExpect(model().attribute("checkoutError", containsString("not enough stock")));
+
+        verify(cartService, never()).clear(any());
+        verify(saleService, times(2)).completeSale(any(), any());
+    }
+
+    @Test
+    void checkoutDoesNotRetryOnInsufficientStock() throws Exception {
+        Cart cart = new Cart();
+        cart.getItems().put(1L, 1);
+        User cashier = new User("cashier1", "hash", "Cashier One", Role.CASHIER);
+        UsernamePasswordAuthenticationToken auth = authFor(cashier);
+        MockHttpSession session = new MockHttpSession();
+
+        when(cartService.getCart(any())).thenReturn(cart);
+        when(currentUserService.getCurrent(any())).thenReturn(cashier);
+        when(cartService.view(any())).thenReturn(emptyCartView());
+        when(saleService.completeSale(any(), any()))
+                .thenThrow(new InsufficientStockException(List.of("Milk (need 2, left 1)")));
+
+        mockMvc.perform(post("/pos/checkout")
+                        .principal(auth)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("pos/fragments :: cartInner"))
+                .andExpect(model().attribute("checkoutError", containsString("not enough stock")));
+
+        verify(cartService, never()).clear(any());
+        verify(saleService, times(1)).completeSale(any(), any());
+    }
+
+    private static UsernamePasswordAuthenticationToken authFor(User user) {
+        UserPrincipal principal = new UserPrincipal(user);
+        return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+    }
+
+    private static CartService.CartView emptyCartView() {
+        return new CartService.CartView(
+                Collections.emptyList(),
+                BigDecimal.ZERO,
+                DiscountType.NONE,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                PaymentMethod.CASH,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO
+        );
     }
 }

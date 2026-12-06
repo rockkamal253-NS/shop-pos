@@ -198,7 +198,12 @@ public class PosController {
                     throw new BusinessRuleException("The cart is empty.");
                 }
                 User cashier = currentUser.getCurrent(principal);
-                Sale sale = sales.completeSale(cart, cashier);
+                Sale sale;
+                try {
+                    sale = sales.completeSale(cart, cashier);
+                } catch (OptimisticLockingFailureException ignored) {
+                    sale = sales.completeSale(cart, cashier);
+                }
                 carts.clear(session);
                 return org.springframework.http.ResponseEntity.ok()
                         .header("HX-Redirect", "/sales/" + sale.getId() + "/receipt?print=1")
