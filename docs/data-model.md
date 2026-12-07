@@ -1,0 +1,149 @@
+# Data model
+
+Six tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`). Hibernate only validates the schema
+(`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
+
+## Tables and relationships
+
+```mermaid
+erDiagram
+    users ||--o{ sales : "rings up (cashier_id)"
+    users |o--o{ sales : "voids (voided_by_id)"
+    users ||--o{ stock_movements : "performs (user_id)"
+    categories ||--o{ products : "groups"
+    products ||--o{ sale_items : "sold as"
+    products ||--o{ stock_movements : "changes stock of"
+    sales ||--|{ sale_items : "contains"
+
+    users {
+        bigint id PK
+        varchar username UK "max 50, format checked by the app"
+        varchar password_hash "BCrypt"
+        varchar display_name
+        varchar role "ADMIN or CASHIER"
+        boolean enabled
+        timestamp created_at
+    }
+    categories {
+        bigint id PK
+        varchar name UK
+        timestamp created_at
+    }
+    products {
+        bigint id PK
+        varchar name
+        varchar sku UK
+        varchar barcode UK
+        bigint category_id FK
+        numeric cost_price "12,2 and >= 0"
+        numeric sell_price "12,2 and >= 0"
+        int stock_quantity ">= 0"
+        int low_stock_threshold
+        boolean active
+        bigint version "optimistic lock"
+        timestamp created_at
+        timestamp updated_at
+    }
+    sales {
+        bigint id PK
+        bigint cashier_id FK
+        numeric subtotal
+        varchar discount_type "NONE, AMOUNT or PERCENT"
+        numeric discount_value
+        numeric discount_amount
+        numeric total
+        varchar payment_method "CASH or CARD"
+        numeric cash_tendered "cash only"
+        numeric change_due "cash only"
+        varchar status "COMPLETED or VOIDED"
+        timestamp voided_at
+        bigint voided_by_id FK
+        bigint version "optimistic lock, V2"
+        timestamp created_at
+    }
+    sale_items {
+        bigint id PK
+        bigint sale_id FK
+        bigint product_id FK
+        varchar product_name "snapshot"
+        varchar product_sku "snapshot"
+        numeric unit_price "snapshot"
+        numeric unit_cost "snapshot, V3, NULL before V3"
+        int quantity "> 0"
+        numeric line_total
+    }
+    stock_movements {
+        bigint id PK
+        bigint product_id FK
+        varchar movement_type "RECEIVE CORRECTION DAMAGE SALE VOID_RESTORE"
+        int quantity_delta "+ or -"
+        int stock_after
+        varchar reference "SALE #id, VOID #id, MANUAL, INITIAL"
+        bigint user_id FK
+        varchar note
+        timestamp created_at
+    }
+```
+
+## Design decisions
+
+- **Snapshots on sale lines.** A sale line copies the product's name, SKU, price and (since V3) cost at the
+  moment of sale. Renaming, repricing or re-costing a product later never changes an old receipt or report.
+  Lines written before V3 have `unit_cost = NULL`, meaning *unknown*, not zero; profit reports must skip or
+  flag them.
+- **Money** is `NUMERIC(12,2)` in the database and `BigDecimal` at scale 2 with `HALF_UP` rounding in Java.
+  One sale (subtotal and total) is capped at `9,999,999.99` (`CartService.MAX_AMOUNT`).
+- **Optimistic locking.** `products.version` and `sales.version` increase on every update. Two transactions
+  that read the same version cannot both write: the second gets `OptimisticLockingFailureException`.
+  This is what stops two tills overselling the last unit and two admins voiding the same sale.
+- **Nothing is hard-deleted once it has history.** A product with sales or stock movements cannot be
+  deleted (deactivate it instead); a category with products cannot be deleted; sales are voided, not removed.
+- **Database checks back up the code:** non-negative prices and stock, `quantity > 0`, `unit_cost >= 0`,
+  and fixed value lists for role, discount type, payment method, sale status and movement type.
+
+## Indexes
+
+| Index | Serves |
+|---|---|
+| `idx_products_name (name)` | Product list sorted by name |
+| `idx_sales_created (created_at)` | Sales history date filter, dashboard "today" |
+| `idx_sales_cashier (cashier_id, created_at)` | Sales history filtered by cashier |
+| `idx_items_sale (sale_id)` | Loading a sale's lines |
+| `idx_items_product (product_id, sale_id)` | "Has this product been sold?" before delete, top products |
+| `idx_movements_product (product_id, created_at)` | Stock history of one product |
+| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode` | Exact barcode scan and login. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
+
+## The stock ledger
+
+`products.stock_quantity` is the current number; `stock_movements` is the history that explains it. Every
+change writes one movement in the same transaction, with the signed change and the stock right after it.
+
+```mermaid
+flowchart LR
+    stock(("products.<br/>stock_quantity"))
+
+    receive["RECEIVE<br/>goods arrived<br/>+qty, admin"]
+    initial["RECEIVE / INITIAL<br/>new product with stock<br/>+qty, admin"]
+    corrUp["CORRECTION up<br/>count was higher<br/>+qty, admin"]
+    corrDown["CORRECTION down<br/>count was lower<br/>-qty, admin"]
+    damage["DAMAGE<br/>broken or expired<br/>-qty, admin"]
+    sale["SALE<br/>checkout<br/>-qty, cashier or admin"]
+    voidr["VOID_RESTORE<br/>sale voided<br/>+qty, admin"]
+
+    receive --> stock
+    initial --> stock
+    corrUp --> stock
+    voidr --> stock
+    stock --> corrDown
+    stock --> damage
+    stock --> sale
+```
+
+- Manual adjustments (`InventoryService.adjust`) need a quantity of 1 to 999,999 and a reason (up to 255
+  characters), and are refused if they would make stock negative. `SALE` and `VOID_RESTORE` cannot be
+  entered by hand.
+- Editing a product never changes its stock; the edit form only displays it. Stock changes go through the
+  Stock page so the ledger stays complete.
+- For any product, the sum of `quantity_delta` over its movements equals its current stock, and each row's
+  `stock_after` shows the running total.

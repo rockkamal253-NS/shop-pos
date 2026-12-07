@@ -10,6 +10,8 @@ open http://localhost:8080
 ```
 
 Default admin in dev: **admin / admin123** (from `application-dev.yml`).
+
+Diagrams and design docs (architecture, use cases, flows, data model, security): see [docs/](docs/README.md).
 Dev sample data adds cashier **cashier1 / cashier123** and 15 products across 4 categories.
 In production, `APP_ADMIN_PASSWORD` is required (the app refuses to start otherwise) and cannot be `admin123`.
 Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD`, then `./mvnw spring-boot:run -Dspring-boot.run.profiles=prod`. Deploy note: production must set `SPRING_PROFILES_ACTIVE=prod`; the app refuses to start with no profile.
@@ -26,10 +28,10 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 4. One instance only: carts and login lockouts live in memory. Do not run two copies. A restart logs everybody out, empties the carts and resets the login lockouts.
 5. Backups: take a nightly `pg_dump` of the production database, keep several days, copy them off the server and test a restore once.
 6. Database: Flyway creates and updates the schema on startup. Never edit an applied migration; add a new `V<n>__name.sql`.
-7. Logs: watch for `Login lock started for user ...` (a locked account), `Possible guessing against user ...` (more than 100 failed logins in a window), `Expired N session(s) for user ...` (a user was cut off) and `Admin action: ...` (user created, password reset, user enabled or disabled).
+7. Logs: watch for `Login failure limit reached for user ...` (5 failures: a cashier is locked, an admin throttled), `Possible guessing against user ...` (more than 100 failed logins in a window), `Expired N session(s) for user ...` (a user was cut off) and `Admin action: ...` (user created, password reset, user enabled or disabled).
 8. Updates: Dependabot opens weekly pull requests. Merge only when CI is green and review Spring Boot upgrades by hand.
 9. GitHub settings (once): protect `main` (pull request required, status check `verify` required, no force pushes) and keep CodeQL on.
-10. Admin lockout: admins are throttled after 5 failures: the wait starts at 5 s and doubles after each further failure (up to 5 minutes); the count resets 10 minutes after the 5th failure instead of locked. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
+10. Admin lockout: admins are never locked out. After 5 failures they are throttled instead: the wait starts at 5 s and doubles after each further failure (up to 5 minutes), and the count resets 10 minutes after the 5th failure. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
 11. Password policy: cashiers need 8+ characters and admins need 12+ (max 72 bytes); passwords equal to or containing the username, common passwords, repeated characters, and simple sequences are rejected when setting or changing a password (existing stored passwords are not re-checked).
 
 ## Project structure
@@ -43,7 +45,7 @@ src/main/java/com/example/shoppos/  (package by feature)
   sale/      Sale/SaleItem, session cart, one-tx checkout + void, POS, receipts, history
   dashboard/ Admin dashboard (today's sales, low stock, top 5)
 src/main/resources/
-  db/migration/V1__init.sql  Flyway schema (portable H2/PostgreSQL SQL)
+  db/migration/V1..V3        Flyway schema (portable H2/PostgreSQL SQL); next change is V4
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)
