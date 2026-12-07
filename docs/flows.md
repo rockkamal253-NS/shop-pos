@@ -28,7 +28,7 @@ sequenceDiagram
     Sales->>Sales: every product exists and is active
     Sales->>Sales: stock covers every quantity, else list all shortages
     Sales->>Sales: totals via SalePricing, at most 9,999,999.99
-    Sales->>Sales: cash tendered covers the total
+    Sales->>Sales: CASH only - amount tendered entered and at least the total, CARD skips this
     Sales->>Sales: cashier discount at most 20 percent, admins exempt
     Sales->>DB: insert sale + items with name, SKU, price and cost snapshots
     loop each product, sorted by id
@@ -81,12 +81,14 @@ sequenceDiagram
     alt no barcode match
         Carts->>DB: SKU match, case ignored
     end
-    alt found
+    alt found, active and in stock
         Pos->>Carts: add(session, productId)
-        Carts->>Carts: active? in stock? cart qty below stock?
-        Carts-->>Pos: "Added ..." or "Only N in stock"
+        Carts-->>Pos: "Added name" or "Only N in stock - cart quantity not increased."
+    else found but inactive or out of stock
+        Carts-->>Pos: BusinessRuleException - "name" is inactive. / is out of stock.
+        Pos-->>Cashier: error toast
     else not found
-        Pos-->>Cashier: toast - No exact match, use the search below
+        Pos-->>Cashier: toast - No exact match for "term" - use the search below.
     end
     Pos-->>Cashier: refreshed cart and product grid
 ```
@@ -116,7 +118,8 @@ sequenceDiagram
     Ctl-->>Admin: redirect to the sale - "Sale #id voided. Stock has been restored."
 ```
 
-If a product on the sale has since been deleted, the void is refused and nothing changes. Two admins voiding
+The code also refuses a void if a product on the sale no longer exists, but this is only a defensive check:
+`sale_items.product_id` is a foreign key and products with sales cannot be deleted. Two admins voiding
 the same sale at once: the sale's `version` lets only one succeed.
 
 ## Adjust stock (UC13)
@@ -164,7 +167,7 @@ sequenceDiagram
             Sec-->>User: /login?error
         else password right
             Sec->>LAS: loginSucceeded - counter cleared
-            Sec-->>User: redirect / then /admin/dashboard or /pos
+            Sec-->>User: redirect to the page first asked for, else / then /admin/dashboard or /pos
         end
     end
 ```
@@ -200,8 +203,9 @@ sequenceDiagram
     end
 ```
 
-An admin resetting someone else's password (UC17) works the same way, but signs out **all** of that user's
-sessions, only after the database commit.
+An admin resetting someone else's password (UC17) is simpler: no current password is asked for, only
+`PasswordPolicy` and a matching confirmation are checked (a mismatch shows as an error toast), the user's
+failed-login counter is cleared, and **all** of that user's sessions are signed out after the database commit.
 
 ## State machines
 
@@ -239,15 +243,17 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> Counting: wrong password or unknown name
     Counting --> Counting: more failures, fewer than 5
-    Counting --> [*]: successful login or admin password reset
+    Counting --> [*]: successful login, own password change, or admin password reset
 
-    Counting --> CashierLocked: 5th failure, cashier or unknown name
-    CashierLocked --> [*]: 10 minutes after the 5th failure
+    Counting --> CashierLocked: 5th failure, cashier
+    CashierLocked --> [*]: 10 minutes after the 5th failure, or admin password reset
 
     Counting --> AdminThrottled: 5th failure, admin
     AdminThrottled --> AdminThrottled: each further failure doubles the wait - 5, 10, 20 s up to 300 s
     AdminThrottled --> [*]: successful login, or 10 minutes after the 5th failure
 ```
 
-While locked or throttled, attempts are rejected without checking the password and are not counted. A
+While an existing account is locked or throttled, its sign-in attempts are rejected without checking the
+password and are not counted. Names are matched exactly but counted in lowercase, so a wrong-case spelling
+("Cashier1") is an unknown name: it is always counted, and it adds to the real user's counter. A
 restart clears every counter.

@@ -36,7 +36,7 @@ flowchart LR
 - The app never terminates TLS. The proxy must overwrite any `X-Forwarded-*` header a client sends,
   because `server.forward-headers-strategy: framework` trusts them.
 - Startup refuses to run without a `dev`, `test` or `prod` profile (`ShopPosApplication.requireKnownProfile`).
-  In `prod` it also refuses a missing, default (`admin123`) or weak `APP_ADMIN_PASSWORD` (`AdminSeedRunner`).
+  In `prod` it also refuses a missing, default (`admin123`) or weak `APP_ADMIN_PASSWORD` (`AdminSeedRunner`, first start only, when the admin user does not exist yet).
 - Dev uses an H2 file database (`./data/shoppos`), tests use in-memory H2, and the PostgreSQL-specific
   queries are also tested against a real PostgreSQL container (Testcontainers). All use the same migrations.
 
@@ -97,7 +97,7 @@ flowchart TB
 
 | Part | What it is |
 |---|---|
-| Pages | 23 Thymeleaf templates under `src/main/resources/templates/` |
+| Pages | 21 Thymeleaf templates under `src/main/resources/templates/` |
 | Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
 | Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
 | JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
@@ -134,8 +134,9 @@ sequenceDiagram
 - The session mutex (`HttpSessionMutexListener` + `PosController.withCartLock`) serialises requests from
   one browser session, so two fast clicks cannot corrupt the cart. Stock safety between different tills is
   handled separately, in the database (see the checkout flow in [flows.md](flows.md)).
-- When an htmx request breaks a business rule, `GlobalExceptionHandler` answers `200` with
-  `HX-Reswap: none` and an error toast. A normal form post gets a redirect back with a flash message.
+- Register actions (scan, add, discount, tender, checkout) catch rule errors themselves and redraw the cart
+  with an error toast. Any other rule error on an htmx request reaches `GlobalExceptionHandler`, which answers
+  `200` with `HX-Reswap: none` and an error toast. A normal form post gets a redirect back with a flash message.
 
 ## What lives where
 
@@ -145,4 +146,4 @@ sequenceDiagram
 | Cart being built at a till | HTTP session attribute `posCart` | No |
 | Failed-login counters, locks and throttles | `LoginAttemptService` map, at most 10,000 usernames | No |
 | Which sessions belong to which user | `SessionRegistryImpl` | No |
-| Session cookie | Browser: `HttpOnly`, `Secure` in prod, `SameSite=Lax`, 30-minute idle timeout | No |
+| Session cookie | Browser: `HttpOnly`, `Secure`, `SameSite=Lax` and a 30-minute idle timeout in prod | No |

@@ -46,14 +46,16 @@ and `AuthenticationException`, so such a refusal becomes a proper 403 or login r
 ```mermaid
 flowchart LR
     f["5th failed attempt<br/>for a username"] --> role{"Role"}
-    role -- "cashier or unknown name" --> lock["Locked 10 minutes"]
+    role -- cashier --> lock["Locked 10 minutes"]
     role -- admin --> thr["Throttled: wait 5 s, then 10, 20, 40 ...<br/>at most 300 s per attempt"]
     thr --> reset["Counter clears 10 minutes after the 5th failure,<br/>or on a successful login"]
 ```
 
 - Admins are never locked out completely, so a stranger guessing passwords cannot keep the only admin out of
   the system; they are slowed down instead.
-- While locked or throttled, the password is not checked and the attempt is not counted.
+- While an existing account is locked or throttled, the password is not checked and the attempt is not
+  counted. Failures for names that do not exist (including a wrong-case spelling of a real name) are always
+  counted, under the lowercase name.
 - The message on the login page is the same for every failure, so it reveals nothing about the account.
 - Counters live in memory: a restart clears them, and they are per app instance (see
   [architecture.md](architecture.md)).
@@ -67,7 +69,7 @@ The full state machine is in [flows.md](flows.md#failed-logins-for-one-username)
 | Idle timeout (prod) | 30 minutes |
 | Cookie (prod) | `HttpOnly`, `Secure` (unless `SESSION_COOKIE_SECURE=false`), `SameSite=Lax` |
 | Sessions per user | unlimited (`maximumSessions(-1)`), but all are tracked in a `SessionRegistry` |
-| Expired session lands on | `/login?expired` |
+| Expired session lands on | `/login?expired` (the login page shows no special message for it) |
 
 Sessions are ended on purpose when:
 
@@ -98,19 +100,21 @@ flowchart TD
     kind -- "BusinessRuleException,<br/>OptimisticLockingFailureException,<br/>DataIntegrityViolationException,<br/>bad parameter type" --> friendly{"htmx request?"}
     friendly -- yes --> toast["Error toast, page not swapped"]
     friendly -- no --> back["Redirect back with the error toast"]
-    kind -- "NotFoundException,<br/>missing static file" --> nf["404 page"]
+    kind -- "NotFoundException under /sales,<br/>missing static file" --> nf["404 page"]
     kind -- "AccessDenied / Authentication" --> sec["Rethrown: 403 page or login redirect"]
-    kind -- "anything else" --> err["Logged, generic 500 page"]
+    kind -- "anything else, including<br/>NotFoundException outside /sales" --> err["Logged, generic 500 page"]
 ```
 
 - **Redirect back** uses the `Referer` header only when it points to this same host and is a normal path;
   anything else (another site, `//evil.com`, `/\evil.com`) goes to `/`. This prevents an open redirect.
+- Known issue: only `SaleController` maps `NotFoundException` to 404. An unknown id on product, category or
+  inventory pages falls into the catch-all and shows the 500 page.
 - In prod, error responses never include stack traces, exception messages or binding errors.
 
 ## Logging
 
-- Values typed by users (usernames and so on) are passed through `LogSanitizer.safe` before logging:
-  at most 64 characters, anything other than letters, digits and `. _ @ -` becomes `_`. This stops fake log
+- Usernames are passed through `LogSanitizer.safe` before logging: at most 64 characters, anything other
+  than ASCII letters, digits and `. _ @ -` becomes `_` (so Arabic letters are logged as `_`). This stops fake log
   lines being injected.
 - Admin actions are logged as `Admin action: ...`.
 - Passwords are never logged.

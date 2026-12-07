@@ -18,7 +18,7 @@ erDiagram
 
     users {
         bigint id PK
-        varchar username UK "lowercase, 3-50 chars"
+        varchar username UK "max 50, format checked by the app"
         varchar password_hash "BCrypt"
         varchar display_name
         varchar role "ADMIN or CASHIER"
@@ -112,7 +112,7 @@ erDiagram
 | `idx_items_sale (sale_id)` | Loading a sale's lines |
 | `idx_items_product (product_id, sale_id)` | "Has this product been sold?" before delete, top products |
 | `idx_movements_product (product_id, created_at)` | Stock history of one product |
-| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode` | Lookups by scan, login, duplicate checks |
+| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode` | Exact barcode scan and login. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
 
 ## The stock ledger
 
