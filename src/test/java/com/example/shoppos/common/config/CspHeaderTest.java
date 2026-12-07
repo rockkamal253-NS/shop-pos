@@ -35,6 +35,8 @@ class CspHeaderTest {
             "\\b(onclick|onsubmit|onchange|oninput|onload|onkeydown|onkeyup|onerror)\\s*=",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern JAVASCRIPT_URI = Pattern.compile("javascript:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INLINE_STYLE_ATTR = Pattern.compile("\\b(?:th:)?style\\s*=", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STYLE_TAG = Pattern.compile("<style\\b", Pattern.CASE_INSENSITIVE);
 
     @Autowired
     private MockMvc mvc;
@@ -83,6 +85,50 @@ class CspHeaderTest {
             assertFalse(JAVASCRIPT_URI.matcher(content).find(),
                     () -> "javascript: URI found in " + file);
         }
+    }
+
+    @Test
+    void styleSrcDoesNotAllowUnsafeInline() throws Exception {
+        MvcResult result = mvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String header = result.getResponse().getHeader("Content-Security-Policy");
+        assertNotNull(header, "Content-Security-Policy header must be present");
+        String styleSrc = extractDirective(header, "style-src");
+        assertNotNull(styleSrc, "style-src directive must be present");
+        assertFalse(styleSrc.contains("unsafe-inline"),
+                () -> "style-src must not allow unsafe-inline: " + styleSrc);
+    }
+
+    @Test
+    void templatesHaveNoInlineStyles() throws IOException {
+        Path root = Path.of("src/main/resources/templates");
+        List<Path> templates;
+        try (Stream<Path> walk = Files.walk(root)) {
+            templates = walk.filter(p -> p.toString().endsWith(".html")).sorted().toList();
+        }
+        assertFalse(templates.isEmpty(), "Expected HTML templates under " + root);
+
+        for (Path file : templates) {
+            String content = HTML_COMMENT.matcher(Files.readString(file)).replaceAll("");
+
+            Matcher styleAttrMatcher = INLINE_STYLE_ATTR.matcher(content);
+            assertFalse(styleAttrMatcher.find(),
+                    () -> "Inline style attribute '" + styleAttrMatcher.group() + "' found in " + file);
+
+            assertFalse(STYLE_TAG.matcher(content).find(),
+                    () -> "Inline <style> element found in " + file);
+        }
+    }
+
+    @Test
+    void layoutDisablesHtmxIndicatorStyles() throws IOException {
+        String layout = Files.readString(Path.of("src/main/resources/templates/fragments/layout.html"));
+        assertTrue(layout.contains("name=\"htmx-config\""),
+                "layout.html must contain htmx-config meta tag");
+        assertTrue(layout.contains("\"includeIndicatorStyles\":false"),
+                "layout.html htmx-config must set \"includeIndicatorStyles\":false");
     }
 
     private static void assertStrictCsp(String header) {
