@@ -1,0 +1,19 @@
+# ShopPOS documentation
+
+Diagrams are written in [Mermaid](https://mermaid.js.org/), so they render on GitHub and in the IntelliJ
+Markdown preview (Settings → Languages & Frameworks → Markdown → enable Mermaid), and they change in the
+same pull request as the code they describe.
+
+| Document | What it explains |
+|---|---|
+| [architecture.md](architecture.md) | Deployment, layers and packages, how an HTMX request works, what lives in memory |
+| [use-cases.md](use-cases.md) | Who uses the system and every use case, with its URL and the rules it enforces |
+| [flows.md](flows.md) | Step-by-step sequences (checkout, scan, void, stock adjustment, login, password change) and state machines |
+| [data-model.md](data-model.md) | Tables, relationships, constraints, and how stock movements form the stock ledger |
+| [security.md](security.md) | Who may open which URL, login lockout and throttle, sessions, headers, error handling |
+
+## Keeping these accurate
+
+A change that alters a flow, a rule, a table or a URL updates the matching diagram in the same PR.
+These documents describe `main` after TASK-20 and TASK-16 (migration `V3`). Code references are given as
+`Class.method` so they can be found with IntelliJ's *Search Everywhere*.

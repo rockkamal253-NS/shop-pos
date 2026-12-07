@@ -1,0 +1,253 @@
+# Flows
+
+Step-by-step behaviour of the important operations, as implemented. Class and method names are given so
+each step can be found in the code.
+
+## Checkout (UC6)
+
+`PosController.checkout` → `SaleService.completeSale`. Everything from loading products to writing
+movements is one database transaction: either the whole sale is saved or nothing is.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Cashier
+    participant Pos as PosController
+    participant Sales as SaleService
+    participant DB as Database
+    participant Cart as Session cart
+
+    Cashier->>Pos: POST /pos/checkout (htmx)
+    Pos->>Pos: lock the session mutex
+    Pos->>Cart: getCart - refuse if empty
+    Pos->>Sales: completeSale(cart, cashier)
+
+    rect rgba(120, 120, 120, 0.08)
+    note over Sales,DB: one transaction
+    Sales->>DB: load cart products in sorted id order
+    Sales->>Sales: every product exists and is active
+    Sales->>Sales: stock covers every quantity, else list all shortages
+    Sales->>Sales: totals via SalePricing, at most 9,999,999.99
+    Sales->>Sales: cash tendered covers the total
+    Sales->>Sales: cashier discount at most 20 percent, admins exempt
+    Sales->>DB: insert sale + items with name, SKU, price and cost snapshots
+    loop each product, sorted by id
+        Sales->>DB: stock minus qty, version plus 1 (saveAndFlush)
+        Sales->>DB: insert SALE movement, reference SALE #id
+    end
+    end
+
+    alt committed
+        DB-->>Sales: ok
+        Sales-->>Pos: sale
+        Pos->>Cart: clear
+        Pos-->>Cashier: HX-Redirect to /sales/id/receipt?print=1
+    else another till changed one of these products first
+        DB-->>Sales: version conflict, whole transaction rolled back
+        Sales-->>Pos: OptimisticLockingFailureException
+        Pos->>Sales: completeSale again, once, in a new transaction
+        note over Pos,Sales: success - same as committed. Second conflict - "Stock just changed. Please review the cart and try again."
+    else a rule fails
+        Sales-->>Pos: InsufficientStockException or BusinessRuleException
+        Pos-->>Cashier: cart redrawn with the error, cart kept, no retry
+    end
+```
+
+Why it is safe:
+
+- **No overselling between tills.** Each product row carries a `version`. If two tills sell the last unit at
+  the same moment, the second update finds the version changed, its transaction rolls back, and the
+  automatic retry re-reads stock and then either succeeds or reports the shortage.
+- **No deadlocks.** Products are always updated in ascending id order, so two transactions never wait on
+  each other in a circle.
+- **No double sale from a double click.** The session mutex makes the second click wait; by then the first
+  has cleared the cart, so the second finds it empty and is refused (`PosCheckoutConcurrencyTest`).
+- **Prices come from the database at checkout**, not from the page, and the discount cap is checked again
+  here even though the discount form already checked it.
+
+## Scan a barcode (UC2)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Cashier
+    participant Pos as PosController
+    participant Carts as CartService
+    participant DB as Database
+
+    Cashier->>Pos: Enter in the scan box - POST /pos/scan q=6221234567890
+    Pos->>Carts: findByBarcodeOrSku(q)
+    Carts->>DB: exact barcode match
+    alt no barcode match
+        Carts->>DB: SKU match, case ignored
+    end
+    alt found
+        Pos->>Carts: add(session, productId)
+        Carts->>Carts: active? in stock? cart qty below stock?
+        Carts-->>Pos: "Added ..." or "Only N in stock"
+    else not found
+        Pos-->>Cashier: toast - No exact match, use the search below
+    end
+    Pos-->>Cashier: refreshed cart and product grid
+```
+
+## Void a sale (UC16)
+
+`SaleController.voidSale` → `SaleService.voidSale`, admin only, one transaction.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant Ctl as SaleController
+    participant Sales as SaleService
+    participant DB as Database
+
+    Admin->>Ctl: confirm dialog, POST /sales/id/void
+    Ctl->>Sales: voidSale(id, admin) - @PreAuthorize ADMIN
+    Sales->>DB: load sale with items
+    Sales->>Sales: refuse if already VOIDED
+    loop each item, sorted by product id
+        Sales->>DB: product stock plus qty, version plus 1
+        Sales->>DB: insert VOID_RESTORE movement, reference VOID #id
+    end
+    Sales->>DB: status VOIDED, voided_at, voided_by, sale version plus 1
+    Sales-->>Ctl: done
+    Ctl-->>Admin: redirect to the sale - "Sale #id voided. Stock has been restored."
+```
+
+If a product on the sale has since been deleted, the void is refused and nothing changes. Two admins voiding
+the same sale at once: the sale's `version` lets only one succeed.
+
+## Adjust stock (UC13)
+
+```mermaid
+flowchart TD
+    start["Admin submits the Stock form:<br/>product, type, quantity, reason"] --> valid{"Quantity 1-999,999<br/>and reason given?"}
+    valid -- no --> err1["Form shows the field error"]
+    valid -- yes --> type{"Type"}
+    type -- RECEIVE --> plus["delta = +quantity"]
+    type -- "CORRECTION, increase" --> plus
+    type -- "CORRECTION, decrease" --> minus["delta = -quantity"]
+    type -- DAMAGE --> minus
+    plus --> check{"stock + delta >= 0?"}
+    minus --> check
+    check -- no --> err2["Refused: would leave negative stock"]
+    check -- yes --> save["Save new stock (version + 1)<br/>insert movement: reference MANUAL, note = reason"]
+    save --> done["Toast + movement visible in stock history"]
+```
+
+## Sign in (UC1)
+
+Spring Security's `DaoAuthenticationProvider` with `AppUserDetailsService` and `LoginAttemptService`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Sec as Spring Security
+    participant UDS as AppUserDetailsService
+    participant LAS as LoginAttemptService
+
+    User->>Sec: POST /login username + password
+    Sec->>UDS: loadUserByUsername
+    alt unknown username
+        UDS-->>Sec: not found - reported as bad credentials
+        Sec->>LAS: loginFailed(username)
+    else known user
+        UDS->>LAS: isLocked(username, role)
+        UDS-->>Sec: user, marked locked if LAS says so
+        alt locked or disabled
+            Sec-->>User: /login?error - password NOT checked, attempt NOT counted
+        else password wrong
+            Sec->>LAS: loginFailed(username)
+            Sec-->>User: /login?error
+        else password right
+            Sec->>LAS: loginSucceeded - counter cleared
+            Sec-->>User: redirect / then /admin/dashboard or /pos
+        end
+    end
+```
+
+Every failure shows the same message ("Invalid username or password, or too many attempts. Try again later."),
+so the page never reveals whether a username exists, is locked or is disabled.
+
+## Change own password (UC8)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Ctl as AccountController
+    participant Acc as AccountService
+    participant LAS as LoginAttemptService
+    participant Sess as UserSessionService
+
+    User->>Ctl: POST /account/password current, new, confirm
+    Ctl->>Acc: changePassword
+    Acc->>LAS: locked? then refuse
+    Acc->>Acc: current password matches?
+    alt wrong current password
+        Acc->>LAS: loginFailed - counts toward the lockout
+    end
+    Acc->>Acc: PasswordPolicy, differs from current, confirm matches
+    alt any error
+        Acc-->>User: form with field errors
+    else ok
+        Acc->>Acc: save new BCrypt hash, clear failed-login counter
+        Ctl->>Sess: expireOtherSessions - keep this one
+        Ctl-->>User: success, other devices are signed out
+    end
+```
+
+An admin resetting someone else's password (UC17) works the same way, but signs out **all** of that user's
+sessions, only after the database commit.
+
+## State machines
+
+### Cart (per browser session)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Empty: first visit to /pos
+    Empty --> Open: add or scan a product
+    Open --> Open: change qty, discount, payment, tender
+    Open --> Empty: remove last line or clear cart
+    Open --> Open: checkout refused - rule error, cart kept
+    Open --> Empty: checkout succeeded - cart cleared
+    Open --> [*]: sign out, 30 min idle, or app restart - cart lost
+    Empty --> [*]: session ends
+```
+
+### Sale
+
+```mermaid
+stateDiagram-v2
+    [*] --> COMPLETED: checkout commits
+    COMPLETED --> VOIDED: admin voids - stock restored
+    VOIDED --> [*]
+    note right of VOIDED
+        Kept for history, excluded from
+        dashboard revenue and counts.
+        Cannot be voided twice or un-voided.
+    end note
+```
+
+### Failed logins for one username
+
+```mermaid
+stateDiagram-v2
+    [*] --> Counting: wrong password or unknown name
+    Counting --> Counting: more failures, fewer than 5
+    Counting --> [*]: successful login or admin password reset
+
+    Counting --> CashierLocked: 5th failure, cashier or unknown name
+    CashierLocked --> [*]: 10 minutes after the 5th failure
+
+    Counting --> AdminThrottled: 5th failure, admin
+    AdminThrottled --> AdminThrottled: each further failure doubles the wait - 5, 10, 20 s up to 300 s
+    AdminThrottled --> [*]: successful login, or 10 minutes after the 5th failure
+```
+
+While locked or throttled, attempts are rejected without checking the password and are not counted. A
+restart clears every counter.

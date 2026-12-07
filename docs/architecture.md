@@ -1,0 +1,148 @@
+# Architecture
+
+ShopPOS is one Spring Boot 4.2 application (Java 21). It renders HTML on the server with Thymeleaf and
+updates parts of a page with htmx. There is no separate front-end app, no JSON API and no Node build:
+every screen is an HTML page or an HTML fragment, and the whole app ships as one jar.
+
+## Deployment
+
+```mermaid
+flowchart LR
+    subgraph shop["Shop network"]
+        till["Till browser<br/>cashier"]
+        office["Office browser<br/>admin"]
+    end
+
+    proxy["Reverse proxy<br/>nginx or Caddy<br/>TLS + HSTS"]
+
+    subgraph app["ShopPOS - exactly ONE instance"]
+        boot["Spring Boot app<br/>profile prod, port 8080"]
+        mem[("In memory<br/>session carts<br/>login lockouts<br/>session registry")]
+        boot --- mem
+    end
+
+    db[("PostgreSQL<br/>schema by Flyway V1-V3")]
+    backup["Nightly pg_dump<br/>copied off the server"]
+
+    till -- "HTTPS" --> proxy
+    office -- "HTTPS" --> proxy
+    proxy -- "HTTP + X-Forwarded-Proto/Host" --> boot
+    boot -- "JDBC, one transaction per change" --> db
+    db -. "backup" .-> backup
+```
+
+- **One instance only.** Carts, login lockouts and the list of signed-in sessions live in the JVM. A second
+  copy would not see them. A restart empties every cart, signs everyone out and clears all lockouts.
+- The app never terminates TLS. The proxy must overwrite any `X-Forwarded-*` header a client sends,
+  because `server.forward-headers-strategy: framework` trusts them.
+- Startup refuses to run without a `dev`, `test` or `prod` profile (`ShopPosApplication.requireKnownProfile`).
+  In `prod` it also refuses a missing, default (`admin123`) or weak `APP_ADMIN_PASSWORD` (`AdminSeedRunner`).
+- Dev uses an H2 file database (`./data/shoppos`), tests use in-memory H2, and the PostgreSQL-specific
+  queries are also tested against a real PostgreSQL container (Testcontainers). All use the same migrations.
+
+## Layers and packages
+
+Package by feature under `com.example.shoppos`. Controllers stay thin, business rules live in services,
+and every write that touches stock or money runs in one transaction.
+
+```mermaid
+flowchart TB
+    subgraph web["Web layer"]
+        sec["SecurityFilterChain<br/>login, roles, CSRF, CSP, sessions"]
+        ctrl["Controllers<br/>Pos, Sale, Product, Category, Inventory,<br/>Dashboard, AdminUser, Account, Home, Login"]
+        adv["GlobalExceptionHandler<br/>CurrentUserAdvice + Toasts"]
+        views["Thymeleaf templates<br/>pages + htmx fragments"]
+    end
+
+    subgraph svc["Service layer - @Transactional"]
+        cart["CartService<br/>session cart + totals view"]
+        sale["SaleService<br/>completeSale, voidSale, search"]
+        inv["InventoryService<br/>adjust, record movement"]
+        prod["ProductService<br/>CategoryService"]
+        dash["DashboardService"]
+        usr["UserAdminService, AccountService<br/>LoginAttemptService, UserSessionService"]
+        pricing["SalePricing<br/>pure money math"]
+    end
+
+    subgraph data["Persistence"]
+        repos["Spring Data JPA repositories"]
+        flyway["Flyway migrations"]
+    end
+
+    db[(Database)]
+
+    sec --> ctrl
+    ctrl --> svc
+    ctrl --> views
+    adv -.-> ctrl
+    cart --> pricing
+    sale --> pricing
+    sale --> inv
+    prod --> inv
+    svc --> repos
+    repos --> db
+    flyway --> db
+```
+
+| Package | Contents |
+|---|---|
+| `common` | `SecurityConfig` (CSP, `Clock` in `Africa/Cairo`, session registry), session mutex, `FormatService` for money and dates, `GlobalExceptionHandler`, `LogSanitizer` |
+| `user` | `User` and `Role`, admin seed, dev sample data, `LoginAttemptService` (lockout and throttle), session expiry, `PasswordPolicy`, user admin, change password |
+| `product` | `Product` (with `@Version`), `Category`, their services, controllers and forms |
+| `inventory` | `StockMovement` ledger, manual adjustments, movement history |
+| `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |
+| `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
+
+## Front end
+
+| Part | What it is |
+|---|---|
+| Pages | 23 Thymeleaf templates under `src/main/resources/templates/` |
+| Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
+| Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
+| JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
+| Font | Inter, self-hosted |
+
+No inline scripts, event handlers or styles exist in any template (a test enforces this), which is what
+allows the strict Content Security Policy described in [security.md](security.md).
+
+## How an htmx request works
+
+Most register actions swap one fragment instead of reloading the page. Toasts travel in the `HX-Trigger`
+response header and `app.js` shows them.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser - htmx + app.js
+    participant F as Security filters
+    participant C as PosController
+    participant S as CartService
+    participant T as Thymeleaf
+
+    B->>F: POST /pos/cart/add/42 with X-CSRF-TOKEN header
+    F->>F: signed in, role CASHIER or ADMIN, CSRF token valid
+    F->>C: forward
+    C->>C: synchronized on the session mutex
+    C->>S: add(session, 42)
+    S-->>C: message such as Added Milk 1L, or a rule error
+    C->>T: render pos/fragments :: cartInner
+    T-->>B: HTML fragment + HX-Trigger toast header
+    B->>B: swap the cart panel, show the toast
+```
+
+- The session mutex (`HttpSessionMutexListener` + `PosController.withCartLock`) serialises requests from
+  one browser session, so two fast clicks cannot corrupt the cart. Stock safety between different tills is
+  handled separately, in the database (see the checkout flow in [flows.md](flows.md)).
+- When an htmx request breaks a business rule, `GlobalExceptionHandler` answers `200` with
+  `HX-Reswap: none` and an error toast. A normal form post gets a redirect back with a flash message.
+
+## What lives where
+
+| State | Where | Survives a restart |
+|---|---|---|
+| Products, categories, sales, stock ledger, users | Database | Yes |
+| Cart being built at a till | HTTP session attribute `posCart` | No |
+| Failed-login counters, locks and throttles | `LoginAttemptService` map, at most 10,000 usernames | No |
+| Which sessions belong to which user | `SessionRegistryImpl` | No |
+| Session cookie | Browser: `HttpOnly`, `Secure` in prod, `SameSite=Lax`, 30-minute idle timeout | No |
