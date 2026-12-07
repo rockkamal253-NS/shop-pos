@@ -100,15 +100,15 @@ flowchart TD
     kind -- "BusinessRuleException,<br/>OptimisticLockingFailureException,<br/>DataIntegrityViolationException,<br/>bad parameter type" --> friendly{"htmx request?"}
     friendly -- yes --> toast["Error toast, page not swapped"]
     friendly -- no --> back["Redirect back with the error toast"]
-    kind -- "NotFoundException under /sales,<br/>missing static file" --> nf["404 page"]
+    kind -- "NotFoundException - unknown id,<br/>missing static file" --> nf["404 page"]
     kind -- "AccessDenied / Authentication" --> sec["Rethrown: 403 page or login redirect"]
-    kind -- "anything else, including<br/>NotFoundException outside /sales" --> err["Logged, generic 500 page"]
+    kind -- "anything else" --> err["Logged, generic 500 page"]
 ```
 
 - **Redirect back** uses the `Referer` header only when it points to this same host and is a normal path;
   anything else (another site, `//evil.com`, `/\evil.com`) goes to `/`. This prevents an open redirect.
-- Known issue: only `SaleController` maps `NotFoundException` to 404. An unknown id on product, category or
-  inventory pages falls into the catch-all and shows the 500 page.
+- An unknown id on any screen (product, category, stock history, sale) shows the 404 page
+  (`GlobalExceptionHandler.handleNotFound`, covered by `NotFoundPagesTest`).
 - In prod, error responses never include stack traces, exception messages or binding errors.
 
 ## Logging
