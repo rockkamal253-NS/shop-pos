@@ -259,7 +259,7 @@ class LoginAttemptServiceTest {
     void adminIsNeverHardLocked() {
         for (int i = 0; i < 50; i++) {
             service.loginFailed("admin");
-            clock.advance(Duration.ofSeconds(5));
+            clock.advance(Duration.ofSeconds(300));
             assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
         }
     }
@@ -344,6 +344,82 @@ class LoginAttemptServiceTest {
                 .filter(e -> e.getFormattedMessage().contains("Possible guessing against user 'target'"))
                 .count();
         assertThat(guessingWarnings).isEqualTo(2);
+    }
+
+    @Test
+    void adminWaitDoublesAfterEachFailureAndResetsAfterWindow() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("admin");
+        }
+        Instant fifthFailureAt = clock.instant();
+
+        int[] expectedWaits = {5, 10, 20, 40, 80, 160};
+        for (int wait : expectedWaits) {
+            clock.advance(Duration.ofSeconds(wait - 1));
+            assertThat(service.isLocked("admin", Role.ADMIN)).isTrue();
+
+            clock.advance(Duration.ofSeconds(1));
+            assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+
+            service.loginFailed("admin");
+        }
+
+        clock.advance(Duration.between(clock.instant(), fifthFailureAt.plus(Duration.ofMinutes(10))));
+        assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+
+        for (int i = 0; i < 4; i++) {
+            service.loginFailed("admin");
+            assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+        }
+    }
+
+    @Test
+    void adminWaitIsCappedAt300Seconds() {
+        LoginAttemptService longWindow = new LoginAttemptService(clock, 5, 120, 10000, 5);
+        for (int i = 0; i < 5; i++) {
+            longWindow.loginFailed("admin");
+        }
+        for (int failure = 6; failure <= 30; failure++) {
+            long wait = Math.min(5L << Math.min((failure - 1) - 5, 10), 300);
+            clock.advance(Duration.ofSeconds(wait));
+            longWindow.loginFailed("admin");
+        }
+
+        clock.advance(Duration.ofSeconds(299));
+        assertThat(longWindow.isLocked("admin", Role.ADMIN)).isTrue();
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(longWindow.isLocked("admin", Role.ADMIN)).isFalse();
+    }
+
+    @Test
+    void adminSuccessResetsGrowingWait() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("admin");
+        }
+        clock.advance(Duration.ofSeconds(5));
+        service.loginFailed("admin");
+        assertThat(service.isLocked("admin", Role.ADMIN)).isTrue();
+
+        service.loginSucceeded("admin");
+        for (int i = 0; i < 4; i++) {
+            service.loginFailed("admin");
+            assertThat(service.isLocked("admin", Role.ADMIN)).isFalse();
+        }
+    }
+
+    @Test
+    void cashierLockoutIsUnchanged() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("cashier1");
+        }
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isTrue();
+
+        clock.advance(Duration.ofMinutes(9).plusSeconds(59));
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isTrue();
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(service.isLocked("cashier1", Role.CASHIER)).isFalse();
     }
 
     private static class MutableClock extends Clock {

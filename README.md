@@ -29,7 +29,7 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 7. Logs: watch for `Login lock started for user ...` (a locked account), `Possible guessing against user ...` (more than 100 failed logins in a window), `Expired N session(s) for user ...` (a user was cut off) and `Admin action: ...` (user created, password reset, user enabled or disabled).
 8. Updates: Dependabot opens weekly pull requests. Merge only when CI is green and review Spring Boot upgrades by hand.
 9. GitHub settings (once): protect `main` (pull request required, status check `verify` required, no force pushes) and keep CodeQL on.
-10. Admin lockout: admins are throttled (5 s between attempts after 5 failures) instead of locked. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
+10. Admin lockout: admins are throttled after 5 failures: the wait starts at 5 s and doubles after each further failure (up to 5 minutes); the count resets 10 minutes after the 5th failure instead of locked. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
 11. Password policy: cashiers need 8+ characters and admins need 12+ (max 72 bytes); passwords equal to or containing the username, common passwords, repeated characters, and simple sequences are rejected when setting or changing a password (existing stored passwords are not re-checked).
 
 ## Project structure

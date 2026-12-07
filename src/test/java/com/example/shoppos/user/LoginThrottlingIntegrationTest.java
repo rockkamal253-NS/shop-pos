@@ -198,7 +198,7 @@ class LoginThrottlingIntegrationTest {
     }
 
     @Test
-    void adminIsNeverLockedAcrossFiftyFailuresSpacedFiveSecondsApart() throws Exception {
+    void adminIsNeverLockedAcrossFiftyFailuresSpacedAtTheCap() throws Exception {
         String username = "throttle_admin_50_" + COUNTER.incrementAndGet();
         String password = "SecretPassword123";
         users.save(new User(username, encoder.encode(password), "Test Admin", Role.ADMIN));
@@ -211,7 +211,7 @@ class LoginThrottlingIntegrationTest {
                             .param("password", "WrongPass123"))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/login?error"));
-            clock.advance(Duration.ofSeconds(5));
+            clock.advance(Duration.ofSeconds(300));
         }
 
         assertThat(loginAttemptService.isLocked(username, Role.ADMIN)).isFalse();
