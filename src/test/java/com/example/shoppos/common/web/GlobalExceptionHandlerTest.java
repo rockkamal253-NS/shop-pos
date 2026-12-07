@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,11 +16,14 @@ import java.lang.reflect.Method;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class GlobalExceptionHandlerTest {
@@ -40,6 +44,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/business-rule")
         public void throwBusinessRule() {
             throw new BusinessRuleException("Rule broken");
+        }
+
+        @GetMapping("/access-denied")
+        public void throwAccessDenied() {
+            throw new AccessDeniedException("not allowed");
         }
 
         @GetMapping("/optimistic-lock")
@@ -118,5 +127,32 @@ class GlobalExceptionHandlerTest {
         mvc.perform(get("/optimistic-lock"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("toastError", "Someone else updated this record just now. Please try again."));
+    }
+
+    @Test
+    void accessDeniedIsRethrownForSpringSecurityInsteadOfBecoming500() {
+        Exception thrown = assertThrows(Exception.class, () -> mvc.perform(get("/access-denied")));
+        assertInstanceOf(AccessDeniedException.class, thrown.getCause());
+    }
+
+    @Test
+    void businessRuleRedirectsBackToSameSiteReferer() throws Exception {
+        mvc.perform(get("/business-rule").header("Referer", "http://localhost/products?page=2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/products?page=2"));
+    }
+
+    @Test
+    void businessRuleIgnoresRefererFromAnotherHost() throws Exception {
+        mvc.perform(get("/business-rule").header("Referer", "https://evil.example/products"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void businessRuleIgnoresProtocolRelativeRefererPath() throws Exception {
+        mvc.perform(get("/business-rule").header("Referer", "http://localhost//evil.example/x"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
     }
 }

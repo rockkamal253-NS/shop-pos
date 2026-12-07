@@ -43,7 +43,7 @@ public class ProductService {
         if (q != null && q.length() > MAX_QUERY_LENGTH) {
             q = q.substring(0, MAX_QUERY_LENGTH);
         }
-        return products.search(q, PageRequest.of(page, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "name")));
+        return products.search(q, PageRequest.of(Math.max(0, page), PAGE_SIZE, Sort.by(Sort.Direction.ASC, "name")));
     }
 
     @Transactional

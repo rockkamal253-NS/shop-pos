@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Line item with the name and price frozen at the time of sale. */
+/** Line item with the name, price and cost frozen at the time of sale. */
 @Entity
 @Table(name = "sale_items")
 public class SaleItem {
@@ -39,6 +39,10 @@ public class SaleItem {
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
+    /** Cost price at the time of sale. Null for sales recorded before this was kept. */
+    @Column(name = "unit_cost", precision = 12, scale = 2)
+    private BigDecimal unitCost;
+
     @Column(nullable = false)
     private int quantity;
 
@@ -53,6 +57,7 @@ public class SaleItem {
         this.productName = product.getName();
         this.productSku = product.getSku();
         this.unitPrice = product.getSellPrice();
+        this.unitCost = product.getCostPrice();
         this.quantity = quantity;
         this.lineTotal = lineTotal;
     }
@@ -83,6 +88,10 @@ public class SaleItem {
 
     public BigDecimal getUnitPrice() {
         return unitPrice;
+    }
+
+    public BigDecimal getUnitCost() {
+        return unitCost;
     }
 
     public int getQuantity() {

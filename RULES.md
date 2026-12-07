@@ -6,7 +6,7 @@ Treat every command as if it runs the instant you write it.
 ## Hard limits (never do, even if a task seems to need it)
 - No `git push`, `git push --force`, `git reset --hard`, `git clean`, `git rebase`, branch deletion.
 - No `rm -rf` on anything except `target/`. Never touch `data/` (the dev H2 database).
-- No editing `V1__init.sql` (Flyway checksum breaks). Schema changes go in a new `V2__*.sql`.
+- Never edit an applied migration (`V1__init.sql`, `V2__…`, `V3__…`; Flyway checksums break). Schema changes go in the next `V<n>__*.sql` (check `src/main/resources/db/migration/` for the highest number).
 - No new dependencies in `pom.xml` unless the task file says so.
 - No network downloads other than what `./mvnw` already does.
 - Do not weaken or delete existing tests to make the build pass. Add new tests; fix the code.
@@ -21,7 +21,7 @@ Treat every command as if it runs the instant you write it.
 6. Reply with: files changed, tests added, build result. Max 10 lines. No recap of the task.
 
 ## Code conventions
-- Java 21, Spring Boot 3.5, package-by-feature (keep the existing layout).
+- Java 21, Spring Boot 4.2, package-by-feature (keep the existing layout).
 - Money is `BigDecimal`, scale 2, `RoundingMode.HALF_UP`. Never use `double`/`float` for money.
 - Keep controllers thin; business rules live in services.
 - Error messages shown to users are short, plain English, no stack traces.
