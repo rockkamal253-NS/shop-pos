@@ -25,8 +25,8 @@ import java.net.URI;
 /**
  * Global fallback handling: turns constraint conflicts, rule violations and
  * concurrent-edit conflicts into friendly redirect toasts, and everything
- * unexpected into the styled 500 page. 404s are handled by @ResponseStatus
- * on {@link NotFoundException} (renders error/404).
+ * unexpected into the styled 500 page. {@link NotFoundException} and missing
+ * static files render the styled 404 page.
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -76,6 +76,14 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNoResource(NoResourceFoundException e, HttpServletRequest request, Model model) {
         log.debug("Static resource not found: {}", request.getRequestURI());
+        addPageChrome(model, request);
+        return "error/404";
+    }
+
+    /** An unknown id (product, category, sale ...): the styled 404 page instead of the catch-all 500. */
+    @ExceptionHandler(NotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleNotFound(HttpServletRequest request, Model model) {
         addPageChrome(model, request);
         return "error/404";
     }
