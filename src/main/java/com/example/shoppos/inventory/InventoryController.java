@@ -82,7 +82,7 @@ public class InventoryController {
         Product product = products.findById(productId)
                 .orElseThrow(() -> new com.example.shoppos.common.web.NotFoundException("Product not found."));
         Page<StockMovement> result = movements.findByProductIdOrderByCreatedAtDesc(productId,
-                PageRequest.of(page, PAGE_SIZE));
+                PageRequest.of(Math.max(0, page), PAGE_SIZE));
         model.addAttribute("product", product);
         model.addAttribute("page", result);
         return "inventory/movements";

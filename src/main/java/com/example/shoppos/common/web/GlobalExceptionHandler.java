@@ -5,6 +5,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -78,6 +80,16 @@ public class GlobalExceptionHandler {
         return "error/404";
     }
 
+    /**
+     * Security exceptions thrown inside a controller or service (for example by
+     * {@code @PreAuthorize}) are rethrown so Spring Security turns them into a 403
+     * or a login redirect, instead of the catch-all below turning them into a 500.
+     */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    public void rethrowSecurityException(RuntimeException e) {
+        throw e;
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public String handleUnexpected(Exception e, HttpServletRequest request, Model model) {
@@ -104,9 +116,13 @@ public class GlobalExceptionHandler {
         if (referer != null) {
             try {
                 URI uri = URI.create(referer);
-                String path = uri.getPath();
-                if (path != null) {
-                    return "redirect:" + path + (uri.getQuery() != null ? "?" + uri.getQuery() : "");
+                String path = uri.getRawPath();
+                // Only go back to a page on this site: a Referer from another host, or a path
+                // starting with "//" or "/\\" (which browsers read as another host), goes home.
+                boolean sameHost = uri.getHost() == null || uri.getHost().equalsIgnoreCase(request.getServerName());
+                if (sameHost && path != null && path.startsWith("/")
+                        && !path.startsWith("//") && !path.startsWith("/\\")) {
+                    return "redirect:" + path + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
                 }
             } catch (IllegalArgumentException ignored) {
                 // fall through

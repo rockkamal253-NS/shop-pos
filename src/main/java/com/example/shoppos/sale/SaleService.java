@@ -180,7 +180,7 @@ public class SaleService {
 
     @Transactional(readOnly = true)
     public Page<Sale> search(LocalDateTime from, LocalDateTime to, Long cashierId, int page) {
-        Page<Sale> result = sales.search(from, to, cashierId, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "createdAt")));
+        Page<Sale> result = sales.search(from, to, cashierId, PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "createdAt")));
         result.forEach(sale -> Hibernate.initialize(sale.getItems()));
         return result;
     }

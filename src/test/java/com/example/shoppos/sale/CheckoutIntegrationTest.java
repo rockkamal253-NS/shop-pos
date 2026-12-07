@@ -590,4 +590,31 @@ class CheckoutIntegrationTest {
 
         assertThat(saleRepository.count()).isEqualTo(salesBefore);
     }
+
+    @Test
+    void completedSale_keepsUnitCostAtTimeOfSale() throws Exception {
+        User cashier = createUser("co_cashier", Role.CASHIER);
+        Product product = createProduct("12.00", 5); // cost price 5.00
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(post("/pos/cart/add/{id}", product.getId())
+                        .session(session).with(user(new UserPrincipal(cashier))).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(post("/pos/cart/payment/CARD")
+                        .session(session).with(user(new UserPrincipal(cashier))).with(csrf()))
+                .andExpect(status().isOk());
+        MvcResult result = mvc.perform(post("/pos/checkout")
+                        .session(session).with(user(new UserPrincipal(cashier))).with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long saleId = extractSaleId(result);
+
+        Product reloaded = products.findById(product.getId()).orElseThrow();
+        reloaded.setCostPrice(new BigDecimal("9.00"));
+        products.save(reloaded);
+
+        Sale sale = saleRepository.findWithDetailsById(saleId).orElseThrow();
+        assertThat(sale.getItems()).hasSize(1);
+        assertThat(sale.getItems().get(0).getUnitCost()).isEqualByComparingTo("5.00");
+    }
 }
