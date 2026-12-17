@@ -1,5 +1,8 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditEntry;
+import com.example.shoppos.audit.AuditRepository;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.inventory.MovementType;
 import com.example.shoppos.inventory.StockMovement;
@@ -66,6 +69,9 @@ class SaleServiceTest {
 
     @Autowired
     private StockMovementRepository movements;
+
+    @Autowired
+    private AuditRepository auditRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -218,7 +224,7 @@ class SaleServiceTest {
 
         User admin = users.save(new User("admin_" + SEQ.incrementAndGet(),
                 passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
-        sales.voidSale(sale.getId(), admin);
+        sales.voidSale(sale.getId(), admin, "Customer changed mind");
 
         Sale voided = sales.get(sale.getId());
         assertEquals(SaleStatus.VOIDED, voided.getStatus());
@@ -239,8 +245,8 @@ class SaleServiceTest {
         User admin = users.save(new User("admin2_" + SEQ.incrementAndGet(),
                 passwordEncoder.encode("x"), "Admin Two", Role.ADMIN));
 
-        sales.voidSale(sale.getId(), admin);
-        assertThrows(BusinessRuleException.class, () -> sales.voidSale(sale.getId(), admin));
+        sales.voidSale(sale.getId(), admin, "Customer changed mind");
+        assertThrows(BusinessRuleException.class, () -> sales.voidSale(sale.getId(), admin, "Customer changed mind"));
     }
 
     @Test
@@ -277,7 +283,7 @@ class SaleServiceTest {
     void voidSaleByCashierThrowsAccessDenied() {
         Product p = product("Item Protected", "10.00", 10);
         Sale sale = sales.completeSale(cartOf(p, 1), cashier);
-        assertThrows(AccessDeniedException.class, () -> sales.voidSale(sale.getId(), cashier));
+        assertThrows(AccessDeniedException.class, () -> sales.voidSale(sale.getId(), cashier, "Customer changed mind"));
     }
 
     // ── TASK-06 discount-cap tests ──────────────────────────────────────────
@@ -337,7 +343,7 @@ class SaleServiceTest {
 
         User admin = users.save(new User("admin_opt_" + SEQ.incrementAndGet(),
                 passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
-        sales.voidSale(sale.getId(), admin);
+        sales.voidSale(sale.getId(), admin, "Customer changed mind");
 
         Sale updated = sales.get(sale.getId());
         assertEquals(1L, updated.getVersion());
@@ -418,7 +424,7 @@ class SaleServiceTest {
 
         User admin = users.save(new User("admin_void_order_" + SEQ.incrementAndGet(),
                 passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
-        sales.voidSale(sale.getId(), admin);
+        sales.voidSale(sale.getId(), admin, "Customer changed mind");
 
         assertEquals(20, products.findById(p1.getId()).orElseThrow().getStockQuantity());
         assertEquals(20, products.findById(p2.getId()).orElseThrow().getStockQuantity());
@@ -432,5 +438,97 @@ class SaleServiceTest {
         assertEquals(p1.getId(), voidMovements.get(0).getProduct().getId());
         assertEquals(p2.getId(), voidMovements.get(1).getProduct().getId());
         assertEquals(p3.getId(), voidMovements.get(2).getProduct().getId());
+    }
+
+    @Test
+    void voidSaleRejectsNullEmptyAndBlankReasonWithoutChangingAnything() {
+        Product p = product("Blank Reason Item", "10.00", 10);
+        Sale sale = sales.completeSale(cartOf(p, 2), cashier);
+        User admin = users.save(new User("admin_blank_" + SEQ.incrementAndGet(),
+                passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
+
+        for (String badReason : new String[]{null, "", "   "}) {
+            BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                    () -> sales.voidSale(sale.getId(), admin, badReason));
+            assertTrue(ex.getMessage().contains("A reason is required"));
+        }
+
+        assertEquals(SaleStatus.COMPLETED, sales.get(sale.getId()).getStatus());
+        assertEquals(10 - 2, products.findById(p.getId()).orElseThrow().getStockQuantity());
+        assertTrue(movements.findAll().stream()
+                .noneMatch(m -> m.getType() == MovementType.VOID_RESTORE
+                        && m.getReference().equals("VOID #" + sale.getId())));
+        assertTrue(auditRepository.findAll().stream()
+                .noneMatch(e -> e.getAction() == AuditAction.SALE_VOIDED
+                        && sale.getId().equals(e.getTargetId())));
+    }
+
+    @Test
+    void voidSaleWritesSingleAuditEntryWithReasonAndRefusedWritesNone() {
+        Product p = product("Audit Reason Item", "15.00", 10);
+        Sale sale = sales.completeSale(cartOf(p, 2), cashier);
+        User admin = users.save(new User("admin_audit_" + SEQ.incrementAndGet(),
+                passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
+
+        assertThrows(BusinessRuleException.class, () -> sales.voidSale(sale.getId(), admin, "   "));
+        assertEquals(0, auditRepository.findAll().stream()
+                .filter(e -> e.getAction() == AuditAction.SALE_VOIDED && sale.getId().equals(e.getTargetId()))
+                .count());
+
+        sales.voidSale(sale.getId(), admin, "Customer changed mind");
+        List<AuditEntry> entries = auditRepository.findAll().stream()
+                .filter(e -> e.getAction() == AuditAction.SALE_VOIDED && sale.getId().equals(e.getTargetId()))
+                .toList();
+        assertEquals(1, entries.size());
+        assertTrue(entries.get(0).getDetails().endsWith("reason=Customer changed mind"));
+    }
+
+    @Test
+    void voidSaleEnforcesMax255CharactersAfterTrim() {
+        Product p = product("Max Len Item", "10.00", 10);
+        Sale sale = sales.completeSale(cartOf(p, 1), cashier);
+        User admin = users.save(new User("admin_len_" + SEQ.incrementAndGet(),
+                passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
+
+        String tooLong = "a".repeat(256);
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                () -> sales.voidSale(sale.getId(), admin, tooLong));
+        assertTrue(ex.getMessage().contains("at most 255"));
+        assertEquals(SaleStatus.COMPLETED, sales.get(sale.getId()).getStatus());
+        assertEquals(9, products.findById(p.getId()).orElseThrow().getStockQuantity());
+
+        String exact255 = "b".repeat(255);
+        sales.voidSale(sale.getId(), admin, exact255);
+        Sale reloaded = sales.get(sale.getId());
+        assertEquals(SaleStatus.VOIDED, reloaded.getStatus());
+        assertEquals(exact255, reloaded.getVoidReason());
+    }
+
+    @Test
+    void voidSaleTrimsReasonAndStoresItOnSaleAndMovements() {
+        Product p1 = product("Trim Item 1", "10.00", 10);
+        Product p2 = product("Trim Item 2", "5.00", 10);
+        Cart cart = new Cart();
+        cart.getItems().put(p1.getId(), 1);
+        cart.getItems().put(p2.getId(), 2);
+        cart.setCashTendered(new BigDecimal("9999.00"));
+        Sale sale = sales.completeSale(cart, cashier);
+        User admin = users.save(new User("admin_trim_" + SEQ.incrementAndGet(),
+                passwordEncoder.encode("x"), "Test Admin", Role.ADMIN));
+
+        sales.voidSale(sale.getId(), admin, "  Wrong item scanned  ");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Sale reloaded = sales.get(sale.getId());
+        assertEquals("Wrong item scanned", reloaded.getVoidReason());
+
+        List<StockMovement> voidMovements = movements.findAll().stream()
+                .filter(m -> m.getType() == MovementType.VOID_RESTORE
+                        && m.getReference().equals("VOID #" + sale.getId()))
+                .toList();
+        assertEquals(2, voidMovements.size());
+        assertTrue(voidMovements.stream().allMatch(m -> "Wrong item scanned".equals(m.getNote())));
     }
 }

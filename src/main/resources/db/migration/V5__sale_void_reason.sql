@@ -1,0 +1,1 @@
+ALTER TABLE sales ADD COLUMN void_reason VARCHAR(255);

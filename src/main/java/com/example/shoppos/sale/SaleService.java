@@ -145,7 +145,14 @@ public class SaleService {
     /** ADMIN: undo a sale — restores stock and writes a VOID_RESTORE movement per item. */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public Sale voidSale(Long saleId, User admin) {
+    public Sale voidSale(Long saleId, User admin, String reason) {
+        String trimmedReason = reason == null ? "" : reason.trim();
+        if (trimmedReason.isEmpty()) {
+            throw new BusinessRuleException("A reason is required to void a sale.");
+        }
+        if (trimmedReason.length() > 255) {
+            throw new BusinessRuleException("The reason can be at most 255 characters.");
+        }
         Sale sale = sales.findWithDetailsById(saleId)
                 .orElseThrow(() -> new NotFoundException("Sale not found."));
         if (sale.isVoided()) {
@@ -171,15 +178,18 @@ public class SaleService {
             product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
             products.saveAndFlush(product);
             inventory.record(product, MovementType.VOID_RESTORE, item.getQuantity(),
-                    "VOID #" + sale.getId(), admin, "Sale voided by admin");
+                    "VOID #" + sale.getId(), admin, trimmedReason);
         }
         sale.setStatus(SaleStatus.VOIDED);
         sale.setVoidedAt(LocalDateTime.now());
         sale.setVoidedBy(admin);
+        sale.setVoidReason(trimmedReason);
         Sale saved = sales.save(sale);
         auditService.record(AuditAction.SALE_VOIDED, "SALE", saved.getId(),
                 "Sale #" + saved.getId(),
-                "total=" + saved.getTotal().toPlainString() + " items=" + saved.getItems().size());
+                "total=" + saved.getTotal().toPlainString()
+                        + " items=" + saved.getItems().size()
+                        + " reason=" + trimmedReason);
         return saved;
     }
 

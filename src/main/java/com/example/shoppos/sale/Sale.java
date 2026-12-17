@@ -77,6 +77,9 @@ public class Sale {
     @JoinColumn(name = "voided_by_id")
     private com.example.shoppos.user.User voidedBy;
 
+    @Column(name = "void_reason", length = 255)
+    private String voidReason;
+
     @OneToMany(mappedBy = "sale", cascade = jakarta.persistence.CascadeType.ALL,
             orphanRemoval = true)
     @BatchSize(size = 50)
@@ -195,6 +198,14 @@ public class Sale {
 
     public void setVoidedBy(com.example.shoppos.user.User voidedBy) {
         this.voidedBy = voidedBy;
+    }
+
+    public String getVoidReason() {
+        return voidReason;
+    }
+
+    public void setVoidReason(String voidReason) {
+        this.voidReason = voidReason;
     }
 
     public List<SaleItem> getItems() {

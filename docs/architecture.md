@@ -21,7 +21,7 @@ flowchart LR
         boot --- mem
     end
 
-    db[("PostgreSQL<br/>schema by Flyway V1-V4")]
+    db[("PostgreSQL<br/>schema by Flyway V1-V5")]
     backup["Nightly pg_dump<br/>copied off the server"]
 
     till -- "HTTPS" --> proxy

@@ -129,7 +129,7 @@ inserts rows; the one exception is the nightly purge of old login rows.
 | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` |
 | `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
 | `PASSWORD_CHANGED` (own password) | `AccountService` |
-| `SALE_VOIDED` (total and item count) | `SaleService.voidSale` |
+| `SALE_VOIDED` (total, item count and reason) | `SaleService.voidSale` |
 | `PRODUCT_CREATED`, `PRODUCT_UPDATED` (old -> new value of each changed field), `PRODUCT_DELETED` | `ProductService` |
 | `STOCK_ADJUSTED` (type, delta, new stock, note) | `InventoryService.adjust` |
 

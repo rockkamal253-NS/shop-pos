@@ -77,12 +77,13 @@ public class SaleController {
     /** ADMIN only (enforced by security + service): undo a sale and restore stock. */
     @PostMapping("/sales/{id}/void")
     public String voidSale(@PathVariable Long id,
+                           @RequestParam(name = "reason", required = false) String reason,
                            @AuthenticationPrincipal UserPrincipal principal,
                            RedirectAttributes ra,
                            HttpServletResponse response) {
         try {
             User admin = currentUser.getCurrent(principal);
-            sales.voidSale(id, admin);
+            sales.voidSale(id, admin, reason);
             ra.addFlashAttribute("toastSuccess", "Sale #" + id + " voided. Stock has been restored.");
         } catch (BusinessRuleException e) {
             ra.addFlashAttribute("toastError", e.getMessage());

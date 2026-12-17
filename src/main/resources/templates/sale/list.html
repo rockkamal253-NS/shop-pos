@@ -69,13 +69,6 @@
                         <a th:href="@{/sales/{id}/receipt(id=${s.id})}" target="_blank" class="btn btn-ghost btn-sm" title="Receipt">
                             <svg th:replace="~{fragments/icons :: receipt('h-5 w-5')}"></svg>
                         </a>
-                        <form th:unless="${s.isVoided()}" th:action="@{/sales/{id}/void(id=${s.id})}" method="post"
-                              th:data-confirm="${'Void sale #' + s.id + '? Stock will be restored for all items.'}"
-                              data-confirm-title="Void sale">
-                            <button type="submit" class="btn btn-ghost btn-sm text-danger-600 hover:bg-danger-50" title="Void sale">
-                                <svg th:replace="~{fragments/icons :: refresh('h-4 w-4')}"></svg>
-                            </button>
-                        </form>
                     </div>
                 </td>
             </tr>

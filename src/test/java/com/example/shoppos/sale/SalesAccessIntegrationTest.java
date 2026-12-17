@@ -261,6 +261,7 @@ class SalesAccessIntegrationTest {
         assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(7);
 
         mvc.perform(post("/sales/{id}/void", sale.getId())
+                        .param("reason", "Customer changed mind")
                         .with(user(new UserPrincipal(cashier)))
                         .with(csrf()))
                 .andExpect(status().isForbidden());
@@ -269,6 +270,7 @@ class SalesAccessIntegrationTest {
         assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(7);
 
         mvc.perform(post("/sales/{id}/void", sale.getId())
+                        .param("reason", "Customer changed mind")
                         .with(user(new UserPrincipal(admin)))
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
@@ -278,6 +280,7 @@ class SalesAccessIntegrationTest {
         assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(10);
 
         mvc.perform(post("/sales/{id}/void", sale.getId())
+                        .param("reason", "Customer changed mind")
                         .with(user(new UserPrincipal(admin)))
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
@@ -285,5 +288,61 @@ class SalesAccessIntegrationTest {
                 .andExpect(flash().attributeExists("toastError"));
 
         assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    void voidSale_withoutReason_rejectedWithToastErrorAndLeavesSaleCompleted() throws Exception {
+        User cashier = createUser("sa_cashier", "Cashier_" + suffix(), Role.CASHIER);
+        User admin = createUser("sa_admin", "Admin_" + suffix(), Role.ADMIN);
+        Product product = createProduct(10);
+        Sale sale = createSale(cashier, product, 3);
+
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(7);
+
+        mvc.perform(post("/sales/{id}/void", sale.getId())
+                        .with(user(new UserPrincipal(admin)))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sales/" + sale.getId()))
+                .andExpect(flash().attribute("toastError", "A reason is required to void a sale."));
+
+        assertThat(saleRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(SaleStatus.COMPLETED);
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(7);
+    }
+
+    @Test
+    void voidSale_reasonIsHtmlEscapedOnSaleDetailPage() throws Exception {
+        User cashier = createUser("sa_cashier", "Cashier_" + suffix(), Role.CASHIER);
+        User admin = createUser("sa_admin", "Admin_" + suffix(), Role.ADMIN);
+        Product product = createProduct(10);
+        Sale sale = createSale(cashier, product, 1);
+
+        mvc.perform(post("/sales/{id}/void", sale.getId())
+                        .param("reason", "<b>Damaged</b>")
+                        .with(user(new UserPrincipal(admin)))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sales/" + sale.getId()));
+
+        mvc.perform(get("/sales/{id}", sale.getId())
+                        .with(user(new UserPrincipal(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Reason:")))
+                .andExpect(content().string(containsString("&lt;b&gt;Damaged&lt;/b&gt;")))
+                .andExpect(content().string(not(containsString("<b>Damaged</b>"))));
+    }
+
+    @Test
+    void salesList_doesNotContainQuickVoidFormForCompletedSale() throws Exception {
+        User cashier = createUser("sa_cashier", "Cashier_" + suffix(), Role.CASHIER);
+        User admin = createUser("sa_admin", "Admin_" + suffix(), Role.ADMIN);
+        Product product = createProduct(10);
+        Sale sale = createSale(cashier, product, 1);
+
+        mvc.perform(get("/sales")
+                        .with(user(new UserPrincipal(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/sales/" + sale.getId() + "/void"))))
+                .andExpect(content().string(containsString("/sales/" + sale.getId() + "/receipt")));
     }
 }
