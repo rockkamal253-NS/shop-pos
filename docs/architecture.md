@@ -21,7 +21,7 @@ flowchart LR
         boot --- mem
     end
 
-    db[("PostgreSQL<br/>schema by Flyway V1-V3")]
+    db[("PostgreSQL<br/>schema by Flyway V1-V4")]
     backup["Nightly pg_dump<br/>copied off the server"]
 
     till -- "HTTPS" --> proxy
@@ -62,6 +62,7 @@ flowchart TB
         dash["DashboardService"]
         usr["UserAdminService, AccountService<br/>LoginAttemptService, UserSessionService"]
         pricing["SalePricing<br/>pure money math"]
+        audit["AuditService<br/>audit_log rows"]
     end
 
     subgraph data["Persistence"]
@@ -79,6 +80,10 @@ flowchart TB
     sale --> pricing
     sale --> inv
     prod --> inv
+    sale --> audit
+    prod --> audit
+    inv --> audit
+    usr --> audit
     svc --> repos
     repos --> db
     flyway --> db
@@ -92,6 +97,7 @@ flowchart TB
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
+| `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
 
 ## Front end
 
@@ -142,7 +148,7 @@ sequenceDiagram
 
 | State | Where | Survives a restart |
 |---|---|---|
-| Products, categories, sales, stock ledger, users | Database | Yes |
+| Products, categories, sales, stock ledger, users, audit log | Database | Yes |
 | Cart being built at a till | HTTP session attribute `posCart` | No |
 | Failed-login counters, locks and throttles | `LoginAttemptService` map, at most 10,000 usernames | No |
 | Which sessions belong to which user | `SessionRegistryImpl` | No |
