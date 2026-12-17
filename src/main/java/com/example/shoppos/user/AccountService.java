@@ -1,5 +1,7 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,11 +14,16 @@ public class AccountService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
+    private final AuditService auditService;
 
-    public AccountService(UserRepository users, PasswordEncoder passwordEncoder, LoginAttemptService loginAttemptService) {
+    public AccountService(UserRepository users,
+                          PasswordEncoder passwordEncoder,
+                          LoginAttemptService loginAttemptService,
+                          AuditService auditService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -63,6 +70,7 @@ public class AccountService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(user);
         loginAttemptService.loginSucceeded(user.getUsername());
+        auditService.record(AuditAction.PASSWORD_CHANGED, "USER", user.getId(), user.getUsername(), null);
         return true;
     }
 }

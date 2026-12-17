@@ -1,5 +1,7 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.inventory.InventoryService;
@@ -39,20 +41,24 @@ public class SaleService {
     private final SaleRepository sales;
     private final ProductRepository products;
     private final InventoryService inventory;
+    private final AuditService auditService;
     private final int maxCashierDiscountPercent;
 
     @Autowired
     public SaleService(SaleRepository sales, ProductRepository products, InventoryService inventory,
+                       AuditService auditService,
                        @Value("${app.max-cashier-discount-percent:20}") int maxCashierDiscountPercent) {
         this.sales = sales;
         this.products = products;
         this.inventory = inventory;
+        this.auditService = auditService;
         this.maxCashierDiscountPercent = maxCashierDiscountPercent;
     }
 
     /** Convenience constructor for tests that don't need to override the limit. */
-    public SaleService(SaleRepository sales, ProductRepository products, InventoryService inventory) {
-        this(sales, products, inventory, 20);
+    public SaleService(SaleRepository sales, ProductRepository products, InventoryService inventory,
+                       AuditService auditService) {
+        this(sales, products, inventory, auditService, 20);
     }
 
     @Transactional
@@ -170,7 +176,11 @@ public class SaleService {
         sale.setStatus(SaleStatus.VOIDED);
         sale.setVoidedAt(LocalDateTime.now());
         sale.setVoidedBy(admin);
-        return sales.save(sale);
+        Sale saved = sales.save(sale);
+        auditService.record(AuditAction.SALE_VOIDED, "SALE", saved.getId(),
+                "Sale #" + saved.getId(),
+                "total=" + saved.getTotal().toPlainString() + " items=" + saved.getItems().size());
+        return saved;
     }
 
     @Transactional(readOnly = true)

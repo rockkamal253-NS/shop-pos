@@ -1,7 +1,7 @@
 # Data model
 
-Six tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`). Hibernate only validates the schema
+Seven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -84,6 +84,17 @@ erDiagram
         varchar note
         timestamp created_at
     }
+    audit_log {
+        bigint id PK
+        timestamp occurred_at
+        varchar actor_username "or system"
+        bigint actor_id "nullable, no FK"
+        varchar action "event code"
+        varchar target_type "nullable"
+        bigint target_id "nullable"
+        varchar target_label "nullable"
+        varchar details "nullable"
+    }
 ```
 
 ## Design decisions
@@ -112,6 +123,9 @@ erDiagram
 | `idx_items_sale (sale_id)` | Loading a sale's lines |
 | `idx_items_product (product_id, sale_id)` | "Has this product been sold?" before delete, top products |
 | `idx_movements_product (product_id, created_at)` | Stock history of one product |
+| `idx_audit_occurred (occurred_at)` | Audit log by time, 90-day login purge |
+| `idx_audit_actor (actor_username, occurred_at)` | Audit log filtered by actor |
+| `idx_audit_action (action, occurred_at)` | Audit log filtered by action |
 | Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode` | Exact barcode scan and login. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
 
 ## The stock ledger

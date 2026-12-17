@@ -80,9 +80,9 @@ public class LoginAttemptService {
         return state.lockedUntil != null && now.isBefore(state.lockedUntil);
     }
 
-    public synchronized void loginFailed(String rawUsername) {
+    public synchronized boolean loginFailed(String rawUsername) {
         if (rawUsername == null) {
-            return;
+            return false;
         }
         String key = normalize(rawUsername);
         Instant now = clock.instant();
@@ -101,16 +101,19 @@ public class LoginAttemptService {
         }
         state.failureCount++;
         state.lastModified = now;
+        boolean limitReached = false;
         if (state.failureCount >= maxAttempts && state.lockedUntil == null) {
             state.lockedUntil = now.plus(lockMinutes, ChronoUnit.MINUTES);
             log.warn("Login failure limit reached for user '{}' ({} failed attempts); a cashier is locked until {}, an admin is throttled",
                     LogSanitizer.safe(key), state.failureCount, state.lockedUntil);
+            limitReached = true;
         }
         if (state.failureCount > 100
                 && (state.lastGuessWarningAt == null || !now.isBefore(state.lastGuessWarningAt.plus(1, ChronoUnit.MINUTES)))) {
             log.warn("Possible guessing against user '{}'", LogSanitizer.safe(key));
             state.lastGuessWarningAt = now;
         }
+        return limitReached;
     }
 
     private void evictOne(Instant now) {
