@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +29,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -36,6 +39,9 @@ class AuditServiceTest {
     @Mock
     private AuditRepository repository;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private MutableClock clock;
     private AuditService auditService;
     private ListAppender<ILoggingEvent> logAppender;
@@ -43,8 +49,9 @@ class AuditServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         clock = new MutableClock(Instant.parse("2026-12-17T10:00:00Z"), ZoneId.of("Africa/Cairo"));
-        auditService = new AuditService(repository, clock);
+        auditService = new AuditService(repository, clock, transactionManager);
         SecurityContextHolder.clearContext();
 
         auditLogger = (Logger) LoggerFactory.getLogger(AuditService.class);

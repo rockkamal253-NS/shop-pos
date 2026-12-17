@@ -7,8 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -34,15 +36,18 @@ public class AuditService {
 
     private final AuditRepository repository;
     private final Clock clock;
+    private final TransactionTemplate loginTxTemplate;
 
     private final Deque<Instant> recentFailedTimes = new ArrayDeque<>();
     private final Map<String, Instant> lastFailedByUser = new LinkedHashMap<>(16, 0.75f, false);
     private Instant lastSuppressedWarnAt;
     private int suppressedCount;
 
-    public AuditService(AuditRepository repository, Clock clock) {
+    public AuditService(AuditRepository repository, Clock clock, PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.clock = clock;
+        this.loginTxTemplate = new TransactionTemplate(transactionManager);
+        this.loginTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Transactional
@@ -61,7 +66,6 @@ public class AuditService {
         repository.save(entry);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordLogin(AuditAction action, String username) {
         try {
             Instant now = clock.instant();
@@ -79,7 +83,7 @@ public class AuditService {
                     null,
                     null
             );
-            repository.save(entry);
+            loginTxTemplate.executeWithoutResult(status -> repository.save(entry));
         } catch (Exception e) {
             log.error("Failed to record login audit event {}: {}", action, e.getMessage(), e);
         }

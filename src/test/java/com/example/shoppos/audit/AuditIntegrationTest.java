@@ -1,5 +1,9 @@
 package com.example.shoppos.audit;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.inventory.InventoryService;
 import com.example.shoppos.inventory.MovementType;
@@ -19,16 +23,21 @@ import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import com.example.shoppos.user.UserPrincipal;
 import com.example.shoppos.user.UserRepository;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.validation.BeanPropertyBindingResult;
 
 import java.math.BigDecimal;
@@ -36,7 +45,11 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -51,8 +64,14 @@ class AuditIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-    @Autowired
+    @MockitoSpyBean
     private AuditRepository auditRepository;
+
+    @Autowired
+    private AuditService auditService;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     @Autowired
     private UserRepository userRepository;
@@ -293,6 +312,39 @@ class AuditIntegrationTest {
                 && "total=12.00 items=1".equals(e.getDetails()));
         assertThat(entries).anyMatch(e -> e.getAction() == AuditAction.PRODUCT_DELETED
                 && deletable.getId().equals(e.getTargetId()));
+    }
+
+    @Test
+    void recordLoginSwallowsRollbackOnlyFailureAndRecovers() {
+        String actor = "rollback_user_" + UUID.randomUUID().toString().substring(0, 6);
+        Logger logger = (Logger) LoggerFactory.getLogger(AuditService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            doAnswer(inv -> {
+                EntityManagerHolder holder = (EntityManagerHolder) TransactionSynchronizationManager.getResource(entityManagerFactory);
+                holder.getEntityManager().getTransaction().setRollbackOnly();
+                return inv.getArgument(0);
+            }).when(auditRepository).save(any());
+
+            assertThatCode(() -> auditService.recordLogin(AuditAction.LOGIN_FAILED, actor))
+                    .doesNotThrowAnyException();
+
+            assertThat(appender.list).anyMatch(e -> e.getLevel() == Level.ERROR);
+            assertThat(auditRepository.findAll())
+                    .noneMatch(e -> e.getActorUsername().equals(actor));
+
+            reset(auditRepository);
+            auditService.recordLogin(AuditAction.LOGIN_SUCCESS, actor);
+            assertThat(auditRepository.findAll())
+                    .anyMatch(e -> e.getAction() == AuditAction.LOGIN_SUCCESS
+                            && e.getActorUsername().equals(actor));
+        } finally {
+            reset(auditRepository);
+            logger.detachAppender(appender);
+        }
     }
 
     private static ProductForm toForm(Product p) {
