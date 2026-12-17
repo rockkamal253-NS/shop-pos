@@ -21,3 +21,18 @@ app:
     # Override via environment variables APP_ADMIN_USERNAME / APP_ADMIN_PASSWORD in production.
     username: admin
     display-name: Store Admin
+
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never

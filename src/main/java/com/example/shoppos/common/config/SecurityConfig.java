@@ -54,6 +54,7 @@ public class SecurityConfig {
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/vendor/**", "/fonts/**", "/login", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // Cashiers run the register and can look at the product list only.
                         .requestMatchers("/pos/**").hasAnyRole("ADMIN", "CASHIER")
                         .requestMatchers(HttpMethod.GET, "/products").hasAnyRole("ADMIN", "CASHIER")
