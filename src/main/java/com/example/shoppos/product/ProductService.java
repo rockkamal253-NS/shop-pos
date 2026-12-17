@@ -1,5 +1,7 @@
 package com.example.shoppos.product;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.DuplicateValueException;
 import com.example.shoppos.common.web.NotFoundException;
@@ -15,6 +17,12 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 @Service
 public class ProductService {
 
@@ -26,15 +34,17 @@ public class ProductService {
     private final InventoryService inventory;
     private final SaleItemRepository saleItems;
     private final com.example.shoppos.inventory.StockMovementRepository movements;
+    private final AuditService auditService;
 
     public ProductService(ProductRepository products, CategoryRepository categories,
                           InventoryService inventory, SaleItemRepository saleItems,
-                          StockMovementRepository movements) {
+                          StockMovementRepository movements, AuditService auditService) {
         this.products = products;
         this.categories = categories;
         this.inventory = inventory;
         this.saleItems = saleItems;
         this.movements = movements;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -61,6 +71,7 @@ public class ProductService {
             inventory.record(product, MovementType.RECEIVE, product.getStockQuantity(), "INITIAL",
                     currentUser, "Initial stock on product creation");
         }
+        auditService.record(AuditAction.PRODUCT_CREATED, "PRODUCT", product.getId(), product.getName(), null);
         return product;
     }
 
@@ -79,16 +90,32 @@ public class ProductService {
         Category category = categories.findById(form.getCategoryId())
                 .orElseThrow(() -> new NotFoundException("Category not found."));
 
-        product.setName(form.getName().trim());
-        product.setSku(form.getSku().trim());
-        product.setBarcode(form.getBarcode().trim());
+        String newName = form.getName().trim();
+        String newSku = form.getSku().trim();
+        String newBarcode = form.getBarcode().trim();
+        BigDecimal newCost = scalePrice(form.getCostPrice());
+        BigDecimal newSell = scalePrice(form.getSellPrice());
+        int newLowStock = form.getLowStockThreshold();
+        boolean newActive = form.isActive();
+
+        List<String> changes = collectChanges(product, newName, newSku, newBarcode, category,
+                newCost, newSell, newLowStock, newActive);
+
+        product.setName(newName);
+        product.setSku(newSku);
+        product.setBarcode(newBarcode);
         product.setCategory(category);
         product.setCostPrice(form.getCostPrice());
         product.setSellPrice(form.getSellPrice());
-        product.setLowStockThreshold(form.getLowStockThreshold());
-        product.setActive(form.isActive());
+        product.setLowStockThreshold(newLowStock);
+        product.setActive(newActive);
         // Stock is intentionally NOT changed here — adjustments keep the movement history accurate.
-        return products.save(product);
+        Product saved = products.save(product);
+        if (!changes.isEmpty()) {
+            auditService.record(AuditAction.PRODUCT_UPDATED, "PRODUCT", saved.getId(), saved.getName(),
+                    String.join("; ", changes));
+        }
+        return saved;
     }
 
     @Transactional
@@ -104,6 +131,46 @@ public class ProductService {
         }
         products.delete(product);
         products.flush(); // force FK check inside this method so we can give a friendly error
+        auditService.record(AuditAction.PRODUCT_DELETED, "PRODUCT", id, product.getName(), null);
+    }
+
+    private static List<String> collectChanges(Product product, String newName, String newSku, String newBarcode,
+                                               Category newCategory, BigDecimal newCost, BigDecimal newSell,
+                                               int newLowStock, boolean newActive) {
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(product.getName(), newName)) {
+            changes.add("name " + product.getName() + " -> " + newName);
+        }
+        if (!Objects.equals(product.getSku(), newSku)) {
+            changes.add("sku " + product.getSku() + " -> " + newSku);
+        }
+        if (!Objects.equals(product.getBarcode(), newBarcode)) {
+            changes.add("barcode " + product.getBarcode() + " -> " + newBarcode);
+        }
+        String oldCat = product.getCategory() != null ? product.getCategory().getName() : "";
+        String newCat = newCategory.getName();
+        if (!Objects.equals(oldCat, newCat)) {
+            changes.add("category " + oldCat + " -> " + newCat);
+        }
+        BigDecimal oldCost = scalePrice(product.getCostPrice());
+        if (oldCost != null && newCost != null ? oldCost.compareTo(newCost) != 0 : !Objects.equals(oldCost, newCost)) {
+            changes.add("costPrice " + oldCost + " -> " + newCost);
+        }
+        BigDecimal oldSell = scalePrice(product.getSellPrice());
+        if (oldSell != null && newSell != null ? oldSell.compareTo(newSell) != 0 : !Objects.equals(oldSell, newSell)) {
+            changes.add("sellPrice " + oldSell + " -> " + newSell);
+        }
+        if (product.getLowStockThreshold() != newLowStock) {
+            changes.add("lowStockThreshold " + product.getLowStockThreshold() + " -> " + newLowStock);
+        }
+        if (product.isActive() != newActive) {
+            changes.add("active " + product.isActive() + " -> " + newActive);
+        }
+        return changes;
+    }
+
+    private static BigDecimal scalePrice(BigDecimal price) {
+        return price != null ? price.setScale(2, RoundingMode.HALF_UP) : null;
     }
 
     private void validateUniqueness(ProductForm form, Long excludeId) {

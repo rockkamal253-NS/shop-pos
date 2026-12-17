@@ -1,5 +1,7 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.LogSanitizer;
 import org.slf4j.Logger;
@@ -23,9 +25,11 @@ public class AdminUserController {
     private static final Logger audit = LoggerFactory.getLogger("shoppos.audit");
 
     private final UserAdminService userAdminService;
+    private final AuditService auditService;
 
-    public AdminUserController(UserAdminService userAdminService) {
+    public AdminUserController(UserAdminService userAdminService, AuditService auditService) {
         this.userAdminService = userAdminService;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -51,6 +55,7 @@ public class AdminUserController {
         String actor = LogSanitizer.safe(principal != null ? principal.getUsername() : null);
         String target = LogSanitizer.safe(created.getUsername());
         audit.info("Admin action: '{}' created user '{}' with role {}", actor, target, role);
+        auditService.record(AuditAction.USER_CREATED, "USER", created.getId(), created.getUsername(), "role=" + role);
         redirectAttributes.addFlashAttribute("toastSuccess", "User created.");
         return "redirect:/admin/users";
     }
@@ -67,6 +72,7 @@ public class AdminUserController {
         userAdminService.resetPassword(principal.getId(), id, newPassword);
         String actor = LogSanitizer.safe(principal != null ? principal.getUsername() : null);
         audit.info("Admin action: '{}' reset the password of user id {}", actor, id);
+        auditService.record(AuditAction.USER_PASSWORD_RESET, "USER", id, null, null);
         redirectAttributes.addFlashAttribute("toastSuccess", "Password updated.");
         return "redirect:/admin/users";
     }
@@ -80,8 +86,10 @@ public class AdminUserController {
         String actor = LogSanitizer.safe(principal != null ? principal.getUsername() : null);
         if (enabled) {
             audit.info("Admin action: '{}' enabled user id {}", actor, id);
+            auditService.record(AuditAction.USER_ENABLED, "USER", id, null, null);
         } else {
             audit.info("Admin action: '{}' disabled user id {}", actor, id);
+            auditService.record(AuditAction.USER_DISABLED, "USER", id, null, null);
         }
         redirectAttributes.addFlashAttribute("toastSuccess", enabled ? "User enabled." : "User disabled.");
         return "redirect:/admin/users";

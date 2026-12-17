@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +25,9 @@ class AccountServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private AuditService auditService;
+
     private PasswordEncoder passwordEncoder;
     private AccountService accountService;
 
@@ -32,7 +36,7 @@ class AccountServiceTest {
         passwordEncoder = new BCryptPasswordEncoder();
         Clock clock = Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneId.of("UTC"));
         LoginAttemptService loginAttemptService = new LoginAttemptService(clock, 5, 10);
-        accountService = new AccountService(userRepository, passwordEncoder, loginAttemptService);
+        accountService = new AccountService(userRepository, passwordEncoder, loginAttemptService, auditService);
     }
 
     private User createTestUser(String rawPassword) {

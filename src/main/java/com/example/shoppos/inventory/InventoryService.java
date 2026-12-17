@@ -1,5 +1,7 @@
 package com.example.shoppos.inventory;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.product.Product;
@@ -13,10 +15,12 @@ public class InventoryService {
 
     private final StockMovementRepository movements;
     private final ProductRepository products;
+    private final AuditService auditService;
 
-    public InventoryService(StockMovementRepository movements, ProductRepository products) {
+    public InventoryService(StockMovementRepository movements, ProductRepository products, AuditService auditService) {
         this.movements = movements;
         this.products = products;
+        this.auditService = auditService;
     }
 
     /** Manual adjustment (receive / correction / damage) with a mandatory reason. */
@@ -51,6 +55,12 @@ public class InventoryService {
         }
         product.setStockQuantity(newStock);
         movements.save(new StockMovement(product, form.getType(), delta, newStock, "MANUAL", user, form.getNote()));
+        String note = form.getNote() != null ? form.getNote() : "";
+        if (note.length() > 200) {
+            note = note.substring(0, 200);
+        }
+        String details = "type=" + form.getType() + " delta=" + delta + " newStock=" + newStock + " note=" + note;
+        auditService.record(AuditAction.STOCK_ADJUSTED, "PRODUCT", product.getId(), product.getName(), details);
         return product;
     }
 

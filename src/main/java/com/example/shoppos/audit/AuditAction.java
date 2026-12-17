@@ -1,0 +1,17 @@
+package com.example.shoppos.audit;
+
+public enum AuditAction {
+    LOGIN_SUCCESS,
+    LOGIN_FAILED,
+    LOGIN_LIMIT_REACHED,
+    USER_CREATED,
+    USER_PASSWORD_RESET,
+    USER_ENABLED,
+    USER_DISABLED,
+    PASSWORD_CHANGED,
+    SALE_VOIDED,
+    PRODUCT_CREATED,
+    PRODUCT_UPDATED,
+    PRODUCT_DELETED,
+    STOCK_ADJUSTED
+}
