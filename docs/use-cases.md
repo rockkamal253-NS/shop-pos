@@ -71,7 +71,7 @@ discount (cashiers are capped at 20% by default; the dev profile raises the cap 
 | UC14 | View stock history | `GET /inventory/movements?productId=` | Every movement for one product, newest first, 25 per page | Shows who, when, change, stock after, reference and note |
 | UC15 | Browse sales | `GET /sales`, `GET /sales/{id}` | Filter by date range and cashier, 20 per page, open a sale's details | Dates are whole days in the shop time zone; voided sales are shown and marked; the cashier filter lists cashier accounts only, so sales rung up by an admin cannot be filtered by person |
 | UC16 | Void a sale | `POST /sales/{id}/void` | Confirm dialog, then the sale is marked `VOIDED` and every item's stock is restored | Admin only (URL rule and `@PreAuthorize`); a sale can be voided once |
-| UC17 | Manage users | `GET/POST /admin/users`, `POST /admin/users/{id}/password`, `/admin/users/{id}/enabled` | Create a cashier or admin, reset a password, enable or disable | Username 3-50 characters `a-z 0-9 . _ -`; password policy; an admin cannot reset or disable their own account here; at least one enabled admin must remain; resetting or disabling signs the user out everywhere; every action is written to the log as `Admin action: ...` |
+| UC17 | Manage users | `GET/POST /admin/users`, `POST /admin/users/{id}/password`, `/admin/users/{id}/enabled` | Create a cashier or admin, reset a password, enable or disable | Username 3-50 characters `a-z 0-9 . _ -`; password policy; an admin cannot reset or disable their own account here; at least one enabled admin must remain; resetting or disabling signs the user out everywhere; every action is written to the log as `Admin action: ...` and to the `audit_log` table |
 
 ## Password policy (UC8, UC17)
 

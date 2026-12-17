@@ -116,8 +116,35 @@ flowchart TD
 - Usernames are passed through `LogSanitizer.safe` before logging: at most 64 characters, anything other
   than ASCII letters, digits and `. _ @ -` becomes `_` (so Arabic letters are logged as `_`). This stops fake log
   lines being injected.
-- Admin actions are logged as `Admin action: ...`.
+- Admin actions on users are also written to the application log as `Admin action: ...`.
 - Passwords are never logged.
+
+## Audit log
+
+Important events are saved in the `audit_log` table (migration V4) by `AuditService`. The app only ever
+inserts rows; the one exception is the nightly purge of old login rows.
+
+| Event (`action`) | Recorded by |
+|---|---|
+| `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` |
+| `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
+| `PASSWORD_CHANGED` (own password) | `AccountService` |
+| `SALE_VOIDED` (total and item count) | `SaleService.voidSale` |
+| `PRODUCT_CREATED`, `PRODUCT_UPDATED` (old -> new value of each changed field), `PRODUCT_DELETED` | `ProductService` |
+| `STOCK_ADJUSTED` (type, delta, new stock, note) | `InventoryService.adjust` |
+
+- Each row has the time, the acting username and id (or `system`), the action, the target (type, id,
+  label) and short details. No passwords, no client IP.
+- Business events are saved in the same transaction as the change, so a rolled-back change leaves no
+  audit row. Login events are saved in their own transaction, and a failure to save one is logged but
+  never blocks the sign-in.
+- Usernames go through `LogSanitizer.safe`; other text has control characters replaced and is cut to the
+  column size (details at most 1,000 characters).
+- Failed-login rows are rate-limited so password guessing cannot flood the table: at most one row per
+  username per minute and 20 rows per minute in total; suppressed rows are counted in a log warning.
+- `AuditPurgeJob` runs every day at 03:00 (shop time zone) and deletes `LOGIN_SUCCESS` and `LOGIN_FAILED`
+  rows older than 90 days (`app.audit.login-retention-days`). All other rows are kept.
+- There is no screen for the audit log yet; read it with SQL.
 
 ## Startup guards
 
