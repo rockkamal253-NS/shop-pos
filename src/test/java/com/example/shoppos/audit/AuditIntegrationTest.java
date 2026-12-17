@@ -263,10 +263,10 @@ class AuditIntegrationTest {
         cart.getItems().put(created.getId(), 1);
         cart.setPaymentMethod(PaymentMethod.CARD);
         Sale sale = saleService.completeSale(cart, admin);
-        saleService.voidSale(sale.getId(), admin);
+        saleService.voidSale(sale.getId(), admin, "Customer changed mind");
 
         // Rollback test 1: voiding an already voided sale leaves no second SALE_VOIDED row
-        assertThatThrownBy(() -> saleService.voidSale(sale.getId(), admin))
+        assertThatThrownBy(() -> saleService.voidSale(sale.getId(), admin, "Customer changed mind"))
                 .isInstanceOf(BusinessRuleException.class);
         long voidCount = auditRepository.findAll().stream()
                 .filter(e -> e.getAction() == AuditAction.SALE_VOIDED && sale.getId().equals(e.getTargetId()))
@@ -309,7 +309,7 @@ class AuditIntegrationTest {
         assertThat(entries).anyMatch(e -> e.getAction() == AuditAction.SALE_VOIDED
                 && sale.getId().equals(e.getTargetId())
                 && ("Sale #" + sale.getId()).equals(e.getTargetLabel())
-                && "total=12.00 items=1".equals(e.getDetails()));
+                && "total=12.00 items=1 reason=Customer changed mind".equals(e.getDetails()));
         assertThat(entries).anyMatch(e -> e.getAction() == AuditAction.PRODUCT_DELETED
                 && deletable.getId().equals(e.getTargetId()));
     }

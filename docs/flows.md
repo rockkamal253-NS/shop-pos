@@ -105,15 +105,16 @@ sequenceDiagram
     participant Sales as SaleService
     participant DB as Database
 
-    Admin->>Ctl: confirm dialog, POST /sales/id/void
-    Ctl->>Sales: voidSale(id, admin) - @PreAuthorize ADMIN
+    Admin->>Ctl: confirm dialog, POST /sales/id/void with reason
+    Ctl->>Sales: voidSale(id, admin, reason) - @PreAuthorize ADMIN
+    Sales->>Sales: reason given, at most 255 chars, else refuse
     Sales->>DB: load sale with items
     Sales->>Sales: refuse if already VOIDED
     loop each item, sorted by product id
         Sales->>DB: product stock plus qty, version plus 1
-        Sales->>DB: insert VOID_RESTORE movement, reference VOID #id
+        Sales->>DB: insert VOID_RESTORE movement, reference VOID #id, note = reason
     end
-    Sales->>DB: status VOIDED, voided_at, voided_by, sale version plus 1
+    Sales->>DB: status VOIDED, voided_at, voided_by, void_reason, sale version plus 1
     Sales-->>Ctl: done
     Ctl-->>Admin: redirect to the sale - "Sale #id voided. Stock has been restored."
 ```

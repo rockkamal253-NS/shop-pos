@@ -14,7 +14,7 @@ the files it needs. Ask before touching anything beyond that.
 `RULES.md` and `AWAY-MODE.md` are written for the Antigravity agent (Turbo mode) and stay in force for it;
 their workflow and mode settings just do not apply to Claude Code. These limits from them do:
 - Never touch `data/` (the dev H2 database) or any `*.mv.db` file.
-- Never edit an applied migration. The next schema change is `V5__<name>.sql`.
+- Never edit an applied migration. The next schema change is `V6__<name>.sql`.
 - No new dependencies in `pom.xml` unless the user allows it by name.
 - No `git push`, force push, `reset --hard`, `clean`, `rebase` or branch deletion unless the user asks.
   Work on a branch, never directly on `main`.

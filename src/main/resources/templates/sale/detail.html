@@ -32,9 +32,12 @@
                 Receipt
             </a>
             <form th:unless="${sale.isVoided()}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
+                  class="flex items-center gap-2"
                   th:data-confirm="${'Void sale #' + sale.id + '? Stock will be restored for all items.'}"
                   data-confirm-title="Void sale">
-                <button type="submit" class="btn btn-danger">
+                <input class="input" type="text" name="reason" required maxlength="255"
+                       placeholder="Reason for void" aria-label="Reason for void">
+                <button type="submit" class="btn btn-danger shrink-0">
                     <svg th:replace="~{fragments/icons :: refresh('h-4 w-4')}"></svg>
                     Void sale
                 </button>
@@ -47,6 +50,7 @@
         <div class="text-xs leading-5">
             <p class="font-semibold">This sale was voided by <span th:text="${sale.voidedBy != null} ? ${sale.voidedBy.displayName} : 'admin'"></span>
                 on <span th:text="${@fmt.dateTime(sale.voidedAt)}"></span>.</p>
+            <p th:if="${sale.voidReason != null}" th:text="'Reason: ' + ${sale.voidReason}"></p>
             <p>Stock was restored for every item and a VOID_RESTORE movement was recorded.</p>
         </div>
     </div>

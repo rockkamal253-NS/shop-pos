@@ -1,7 +1,7 @@
 # Data model
 
 Seven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`). Hibernate only validates the schema
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -59,6 +59,7 @@ erDiagram
         varchar status "COMPLETED or VOIDED"
         timestamp voided_at
         bigint voided_by_id FK
+        varchar void_reason "V5, NULL before V5"
         bigint version "optimistic lock, V2"
         timestamp created_at
     }
