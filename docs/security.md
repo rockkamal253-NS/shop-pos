@@ -27,7 +27,7 @@ flowchart TD
 | Register `/pos/**` | yes | yes |
 | Product list `GET /products` | yes, with cost prices | read-only, cost prices hidden |
 | Receipt `/sales/{id}/receipt` | any sale | **own sales only**; another cashier's receipt returns 404, so ids cannot be probed |
-| Products, categories, inventory, sales list, void, users, dashboard | yes | no (403) |
+| Products, categories, inventory, sales list, void, users, dashboard, profit report (`/admin/reports/profit`) | yes | no (403) |
 | Own account `/account/**` | yes | yes |
 
 Defence in depth: `SaleService.voidSale` also carries `@PreAuthorize("hasRole('ADMIN')")`, so the void stays

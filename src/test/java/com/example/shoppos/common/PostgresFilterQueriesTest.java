@@ -590,4 +590,74 @@ class PostgresFilterQueriesTest {
         List<User> admins = userRepository.findByRoleOrderByIdAsc(Role.ADMIN);
         assertThat(admins).isEmpty();
     }
+
+    // --- Profit report queries: summarizeCompletedBetween, summarizeCostsBetween, findProductProfits ---
+
+    @Test
+    void profitReportQueries_returnExpectedSumsAndExcludeVoidedAndHandleNullCost() {
+        List<Product> allProducts = productRepository.findAll();
+        Product milk = allProducts.get(0);   // cost 10.00, sell 15.00
+        Product bread = allProducts.get(1);  // cost 5.00, sell 8.00
+
+        Sale completed = new Sale(cashier1, new BigDecimal("38.00"), DiscountType.AMOUNT,
+                new BigDecimal("3.00"), new BigDecimal("3.00"), new BigDecimal("35.00"),
+                PaymentMethod.CASH, new BigDecimal("40.00"), new BigDecimal("5.00"));
+        completed.setCreatedAt(baseTime.plusHours(1));
+        completed.addItem(new SaleItem(milk, 2, new BigDecimal("30.00")));
+        completed.addItem(new SaleItem(bread, 1, new BigDecimal("8.00")));
+        // Simulate a pre-V3 line with NULL unit_cost
+        SaleItem unknownCostItem = new SaleItem(bread, 1, new BigDecimal("8.00"));
+        try {
+            var unitCostField = SaleItem.class.getDeclaredField("unitCost");
+            unitCostField.setAccessible(true);
+            unitCostField.set(unknownCostItem, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        completed.addItem(unknownCostItem);
+        saleRepository.save(completed);
+
+        Sale voided = new Sale(cashier1, new BigDecimal("15.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("15.00"),
+                PaymentMethod.CASH, new BigDecimal("20.00"), new BigDecimal("5.00"));
+        voided.setCreatedAt(baseTime.plusHours(2));
+        voided.addItem(new SaleItem(milk, 1, new BigDecimal("15.00")));
+        voided.setStatus(SaleStatus.VOIDED);
+        voided.setVoidedBy(cashier1);
+        voided.setVoidReason("Mistake");
+        voided.setVoidedAt(baseTime.plusHours(3));
+        saleRepository.save(voided);
+
+        LocalDateTime from = baseTime.plusMinutes(30);
+        LocalDateTime to = baseTime.plusDays(1);
+
+        SaleRepository.ProfitSummary summary = saleRepository.summarizeCompletedBetween(from, to);
+        assertThat(summary.getSaleCount()).isEqualTo(1L);
+        assertThat(summary.getRevenue()).isEqualByComparingTo("35.00");
+        assertThat(summary.getDiscountTotal()).isEqualByComparingTo("3.00");
+
+        SaleItemRepository.CostSummary costs = saleItemRepository.summarizeCostsBetween(from, to);
+        // 2 * 10.00 (milk) + 1 * 5.00 (bread) + NULL (unknown bread) = 25.00
+        assertThat(costs.getKnownCost()).isEqualByComparingTo("25.00");
+        assertThat(costs.getUnknownCostLines()).isEqualTo(1L);
+
+        List<SaleItemRepository.ProductProfitRow> rows = saleItemRepository.findProductProfits(
+                from, to, PageRequest.of(0, 50));
+        assertThat(rows).hasSize(2);
+        // Bread: sales 16.00, known cost 5.00, profit 11.00, unknown lines 1
+        // Milk: sales 30.00, known cost 20.00, profit 10.00, unknown lines 0
+        assertThat(rows.get(0).getProductName()).isEqualTo("Whole Bread");
+        assertThat(rows.get(0).getQuantitySold()).isEqualTo(2L);
+        assertThat(rows.get(0).getSalesTotal()).isEqualByComparingTo("16.00");
+        assertThat(rows.get(0).getKnownCost()).isEqualByComparingTo("5.00");
+        assertThat(rows.get(0).getProfit()).isEqualByComparingTo("11.00");
+        assertThat(rows.get(0).getUnknownCostLines()).isEqualTo(1L);
+
+        assertThat(rows.get(1).getProductName()).isEqualTo("Milk 1L");
+        assertThat(rows.get(1).getQuantitySold()).isEqualTo(2L);
+        assertThat(rows.get(1).getSalesTotal()).isEqualByComparingTo("30.00");
+        assertThat(rows.get(1).getKnownCost()).isEqualByComparingTo("20.00");
+        assertThat(rows.get(1).getProfit()).isEqualByComparingTo("10.00");
+        assertThat(rows.get(1).getUnknownCostLines()).isEqualTo(0L);
+    }
 }
