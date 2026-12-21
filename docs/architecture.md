@@ -49,7 +49,7 @@ and every write that touches stock or money runs in one transaction.
 flowchart TB
     subgraph web["Web layer"]
         sec["SecurityFilterChain<br/>login, roles, CSRF, CSP, sessions"]
-        ctrl["Controllers<br/>Pos, Sale, Product, Category, Inventory,<br/>Dashboard, AdminUser, Account, Home, Login"]
+        ctrl["Controllers<br/>Pos, Sale, Product, Category, Inventory,<br/>Dashboard, ProfitReport, AdminUser, Account, Home, Login"]
         adv["GlobalExceptionHandler<br/>CurrentUserAdvice + Toasts"]
         views["Thymeleaf templates<br/>pages + htmx fragments"]
     end
@@ -60,6 +60,7 @@ flowchart TB
         inv["InventoryService<br/>adjust, record movement"]
         prod["ProductService<br/>CategoryService"]
         dash["DashboardService"]
+        rep["ProfitReportService"]
         usr["UserAdminService, AccountService<br/>LoginAttemptService, UserSessionService"]
         pricing["SalePricing<br/>pure money math"]
         audit["AuditService<br/>audit_log rows"]
@@ -97,6 +98,7 @@ flowchart TB
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
+| `report` | `ProfitReportService` and `ProfitReportController` — admin profit report by date range and product |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
 
 ## Front end

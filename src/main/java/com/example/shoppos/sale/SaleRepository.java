@@ -35,4 +35,21 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     @Query("select count(s) from Sale s " +
             "where s.status = 'COMPLETED' and s.createdAt >= :from and s.createdAt < :to")
     long countCompletedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("""
+            select count(s) as saleCount,
+                   coalesce(sum(s.total), 0) as revenue,
+                   coalesce(sum(s.discountAmount), 0) as discountTotal
+            from Sale s
+            where s.status = 'COMPLETED' and s.createdAt >= :from and s.createdAt < :to
+            """)
+    ProfitSummary summarizeCompletedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    interface ProfitSummary {
+        long getSaleCount();
+
+        BigDecimal getRevenue();
+
+        BigDecimal getDiscountTotal();
+    }
 }
