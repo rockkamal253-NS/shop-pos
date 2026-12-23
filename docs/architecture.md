@@ -21,7 +21,7 @@ flowchart LR
         boot --- mem
     end
 
-    db[("PostgreSQL<br/>schema by Flyway V1-V5")]
+    db[("PostgreSQL<br/>schema by Flyway V1-V6")]
     backup["Nightly pg_dump<br/>copied off the server"]
 
     till -- "HTTPS" --> proxy
@@ -49,7 +49,7 @@ and every write that touches stock or money runs in one transaction.
 flowchart TB
     subgraph web["Web layer"]
         sec["SecurityFilterChain<br/>login, roles, CSRF, CSP, sessions"]
-        ctrl["Controllers<br/>Pos, Sale, Product, Category, Inventory,<br/>Dashboard, ProfitReport, AdminUser, Account, Home, Login"]
+        ctrl["Controllers<br/>Pos, Sale, Product, Category, Inventory,<br/>Dashboard, ProfitReport, DayClosing, AdminUser, Account, Home, Login"]
         adv["GlobalExceptionHandler<br/>CurrentUserAdvice + Toasts"]
         views["Thymeleaf templates<br/>pages + htmx fragments"]
     end
@@ -60,7 +60,7 @@ flowchart TB
         inv["InventoryService<br/>adjust, record movement"]
         prod["ProductService<br/>CategoryService"]
         dash["DashboardService"]
-        rep["ProfitReportService"]
+        rep["ProfitReportService<br/>DayClosingService"]
         usr["UserAdminService, AccountService<br/>LoginAttemptService, UserSessionService"]
         pricing["SalePricing<br/>pure money math"]
         audit["AuditService<br/>audit_log rows"]
@@ -98,14 +98,14 @@ flowchart TB
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
-| `report` | `ProfitReportService` and `ProfitReportController` — admin profit report by date range and product |
+| `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
 
 ## Front end
 
 | Part | What it is |
 |---|---|
-| Pages | 21 Thymeleaf templates under `src/main/resources/templates/` |
+| Pages | 23 Thymeleaf templates under `src/main/resources/templates/` |
 | Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
 | Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
 | JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
@@ -150,7 +150,7 @@ sequenceDiagram
 
 | State | Where | Survives a restart |
 |---|---|---|
-| Products, categories, sales, stock ledger, users, audit log | Database | Yes |
+| Products, categories, sales, stock ledger, users, audit log, day closings | Database | Yes |
 | Cart being built at a till | HTTP session attribute `posCart` | No |
 | Failed-login counters, locks and throttles | `LoginAttemptService` map, at most 10,000 usernames | No |
 | Which sessions belong to which user | `SessionRegistryImpl` | No |

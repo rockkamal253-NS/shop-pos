@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout('Day closing', ~{::#page-content})}">
+<head><title>Day closing</title></head>
+<body>
+<div id="page-content">
+
+    <!-- Date picker -->
+    <form th:action="@{/admin/reports/closing}" method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+        <div>
+            <label class="label" for="date">Date</label>
+            <input type="date" id="date" name="date" class="input h-10" th:value="${summary.date}">
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                <svg th:replace="~{fragments/icons :: search('h-4 w-4')}"></svg>
+                View day
+            </button>
+            <a th:href="@{/admin/reports/closing}" class="btn btn-secondary">Today</a>
+        </div>
+    </form>
+
+    <!-- Future date -->
+    <div th:if="${summary.future}"
+         class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="font-medium">This day has not started yet.</p>
+    </div>
+
+    <div th:unless="${summary.future}">
+
+        <!-- Changed after closing warning -->
+        <div th:if="${summary.changedAfterClosing}"
+             class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+            <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+            <p class="font-medium">Sales or voids were recorded for this day after it was closed. The saved closing below does not include them.</p>
+        </div>
+
+        <!-- Not closed: live figures + close form -->
+        <div th:if="${summary.closing == null}">
+            <div class="grid gap-4 md:grid-cols-3">
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Cash sales</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                            <svg th:replace="~{fragments/icons :: banknote('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cashSales)}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Cash collected on this day</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Cash refunds</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+                            <svg th:replace="~{fragments/icons :: banknote('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cashRefunds)}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Cash sales voided on this day</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Net cash</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                            <svg th:replace="~{fragments/icons :: banknote('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.netCash())}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Cash sales minus cash refunds</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Card sales</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                            <svg th:replace="~{fragments/icons :: card('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cardSales)}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Card payments on this day</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Card refunds</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+                            <svg th:replace="~{fragments/icons :: card('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cardRefunds)}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Card sales voided on this day</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Net card</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                            <svg th:replace="~{fragments/icons :: card('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.netCard())}">0.00</p>
+                    <p class="mt-1 text-xs text-slate-400">Card sales minus card refunds</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Sales</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                            <svg th:replace="~{fragments/icons :: receipt('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${summary.saleCount}">0</p>
+                    <p class="mt-1 text-xs text-slate-400">Sales recorded on this day</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Voids</p>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+                            <svg th:replace="~{fragments/icons :: history('h-5 w-5')}"></svg>
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${summary.voidCount}">0</p>
+                    <p class="mt-1 text-xs text-slate-400">Sales voided on this day</p>
+                </div>
+            </div>
+
+            <!-- Count & Close form -->
+            <div class="mt-6 grid gap-4 lg:grid-cols-[1fr_300px]">
+                <form th:action="@{/admin/reports/closing(date=${summary.date})}"
+                      method="post"
+                      th:object="${form}"
+                      class="card p-5"
+                      data-confirm="Close this day? A closing cannot be changed or deleted afterwards."
+                      data-confirm-title="Close day">
+                    <h2 class="text-base font-semibold text-slate-900">Count drawer &amp; close day</h2>
+                    <div class="mt-4 grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="label" for="openingFloat">Starting cash</label>
+                            <input type="number" step="0.01" min="0" id="openingFloat" th:field="*{openingFloat}"
+                                   class="input h-10 w-full"
+                                   th:classappend="${#fields.hasErrors('openingFloat')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
+                            <span class="field-error" th:if="${#fields.hasErrors('openingFloat')}" th:errors="*{openingFloat}"></span>
+                        </div>
+                        <div>
+                            <label class="label" for="countedCash">Counted cash</label>
+                            <input type="number" step="0.01" min="0" id="countedCash" th:field="*{countedCash}"
+                                   class="input h-10 w-full"
+                                   th:classappend="${#fields.hasErrors('countedCash')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
+                            <span class="field-error" th:if="${#fields.hasErrors('countedCash')}" th:errors="*{countedCash}"></span>
+                        </div>
+                    </div>
+                    <div class="mt-5">
+                        <button type="submit" class="btn btn-primary">
+                            <svg th:replace="~{fragments/icons :: check('h-4 w-4')}"></svg>
+                            Close day
+                        </button>
+                    </div>
+                </form>
+
+                <div class="card p-5">
+                    <h3 class="text-sm font-semibold text-slate-800">How expected cash works</h3>
+                    <p class="mt-2 text-xs text-slate-500">
+                        Expected in drawer = starting cash + cash sales − cash refunds. Voided cash sales are counted as cash handed back on the day of the void.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Closed: saved figures -->
+        <div th:if="${summary.closing != null}" th:with="c=${summary.closing}">
+            <div class="card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+                <div class="flex items-center gap-2">
+                    <span class="badge badge-success">Closed</span>
+                    <span class="text-sm text-slate-700"
+                          th:text="'Closed by ' + ${c.closedBy.displayName} + ' on ' + ${@fmt.dateTime(c.closedAt)}">
+                        Closed by Admin
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid gap-4 md:grid-cols-3">
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Starting cash</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.openingFloat)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Expected in drawer</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.expectedCash)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Counted cash</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.countedCash)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-slate-500">Difference</p>
+                        <span th:if="${c.cashDifference.compareTo(T(java.math.BigDecimal).ZERO) > 0}" class="badge badge-success">Over</span>
+                        <span th:if="${c.cashDifference.compareTo(T(java.math.BigDecimal).ZERO) < 0}" class="badge badge-danger">Short</span>
+                        <span th:if="${c.cashDifference.compareTo(T(java.math.BigDecimal).ZERO) == 0}" class="badge badge-neutral">Balanced</span>
+                    </div>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.cashDifference)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Cash sales</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.cashSales)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Cash refunds</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.cashRefunds)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Net cash</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.netCash)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Card sales</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.cardSales)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Card refunds</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.cardRefunds)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Net card</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(c.netCard)}">0.00</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Sales</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${c.saleCount}">0</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-sm text-slate-500">Voids</p>
+                    <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${c.voidCount}">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- By cashier (before voids) -->
+        <section class="mt-6">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="text-sm font-semibold text-slate-800">By cashier (before voids)</h2>
+                </div>
+                <div class="table-wrap" th:if="${!summary.cashiers.isEmpty()}">
+                    <table class="data">
+                        <thead>
+                        <tr>
+                            <th class="th">Cashier</th>
+                            <th class="th num">Sales</th>
+                            <th class="th num">Cash</th>
+                            <th class="th num">Card</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="row-hover" th:each="row : ${summary.cashiers}">
+                            <td class="td font-medium text-slate-800" th:text="${row.displayName}">Cashier</td>
+                            <td class="td num tabular-nums" th:text="${row.saleCount}">0</td>
+                            <td class="td num tabular-nums" th:text="${@fmt.money(row.cashTotal)}">0.00</td>
+                            <td class="td num tabular-nums" th:text="${@fmt.money(row.cardTotal)}">0.00</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-4 py-6 text-center text-sm text-slate-500" th:if="${summary.cashiers.isEmpty()}">
+                    No sales recorded on this day.
+                </p>
+            </div>
+        </section>
+
+        <!-- Voids on this day -->
+        <section class="mt-6">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="text-sm font-semibold text-slate-800">Voids on this day</h2>
+                </div>
+                <div class="table-wrap" th:if="${!summary.voids.isEmpty()}">
+                    <table class="data">
+                        <thead>
+                        <tr>
+                            <th class="th">Sale #</th>
+                            <th class="th">Sale date</th>
+                            <th class="th">Method</th>
+                            <th class="th num">Amount</th>
+                            <th class="th">Cashier</th>
+                            <th class="th">Voided by</th>
+                            <th class="th">Reason</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="row-hover" th:each="v : ${summary.voids}">
+                            <td class="td font-medium">
+                                <a th:href="@{/sales/{id}(id=${v.id})}" class="text-primary-600 hover:underline"
+                                   th:text="'#' + ${v.id}">#1</a>
+                            </td>
+                            <td class="td text-slate-600" th:text="${@fmt.dateTime(v.createdAt)}">Date</td>
+                            <td class="td" th:text="${v.paymentMethod}">CASH</td>
+                            <td class="td num tabular-nums" th:text="${@fmt.money(v.total)}">0.00</td>
+                            <td class="td" th:text="${v.cashier.displayName}">Cashier</td>
+                            <td class="td" th:text="${v.voidedBy != null} ? ${v.voidedBy.displayName} : '—'">Admin</td>
+                            <td class="td" th:text="${v.voidReason != null and !#strings.isEmpty(v.voidReason)} ? ${v.voidReason} : '—'">—</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-4 py-6 text-center text-sm text-slate-500" th:if="${summary.voids.isEmpty()}">
+                    No voids recorded on this day.
+                </p>
+            </div>
+        </section>
+
+    </div>
+
+</div>
+</body>
+</html>

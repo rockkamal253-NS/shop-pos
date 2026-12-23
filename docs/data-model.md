@@ -1,7 +1,7 @@
 # Data model
 
-Seven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`). Hibernate only validates the schema
+Eight tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -11,6 +11,7 @@ erDiagram
     users ||--o{ sales : "rings up (cashier_id)"
     users |o--o{ sales : "voids (voided_by_id)"
     users ||--o{ stock_movements : "performs (user_id)"
+    users ||--o{ day_closings : "closes (closed_by_id)"
     categories ||--o{ products : "groups"
     products ||--o{ sale_items : "sold as"
     products ||--o{ stock_movements : "changes stock of"
@@ -96,6 +97,22 @@ erDiagram
         varchar target_label "nullable"
         varchar details "nullable"
     }
+    day_closings {
+        bigint id PK
+        date business_date UK
+        bigint sale_count
+        bigint void_count
+        numeric cash_sales
+        numeric cash_refunds
+        numeric card_sales
+        numeric card_refunds
+        numeric opening_float
+        numeric expected_cash
+        numeric counted_cash
+        numeric cash_difference
+        bigint closed_by_id FK
+        timestamp closed_at
+    }
 ```
 
 ## Design decisions
@@ -113,6 +130,7 @@ erDiagram
   deleted (deactivate it instead); a category with products cannot be deleted; sales are voided, not removed.
 - **Database checks back up the code:** non-negative prices and stock, `quantity > 0`, `unit_cost >= 0`,
   and fixed value lists for role, discount type, payment method, sale status and movement type.
+- **Day closings are saved snapshots.** One closing per calendar day (`business_date`), never edited or deleted once saved; cash and card refunds count on the day of the void.
 
 ## Indexes
 
@@ -127,7 +145,7 @@ erDiagram
 | `idx_audit_occurred (occurred_at)` | Audit log by time, 90-day login purge |
 | `idx_audit_actor (actor_username, occurred_at)` | Audit log filtered by actor |
 | `idx_audit_action (action, occurred_at)` | Audit log filtered by action |
-| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode` | Exact barcode scan and login. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
+| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode`, `day_closings.business_date` | Exact barcode scan, login, and one closing per calendar day. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
 
 ## The stock ledger
 

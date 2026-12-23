@@ -46,9 +46,10 @@ src/main/java/com/example/shoppos/  (package by feature)
   inventory/ StockMovement, manual adjustments, movement history
   sale/      Sale/SaleItem, session cart, one-tx checkout + void, POS, receipts, history
   dashboard/ Admin dashboard (today's sales, low stock, top 5)
+  report/    Profit report + end-of-day closing (admin)
   audit/     audit_log recording (logins, user admin, voids, product/stock changes) + nightly login purge
 src/main/resources/
-  db/migration/V1..V5        Flyway schema (portable H2/PostgreSQL SQL); next change is V6
+  db/migration/V1..V6        Flyway schema (portable H2/PostgreSQL SQL); next change is V7
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)
