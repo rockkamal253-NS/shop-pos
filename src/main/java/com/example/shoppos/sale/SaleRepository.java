@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
@@ -51,5 +52,69 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
         BigDecimal getRevenue();
 
         BigDecimal getDiscountTotal();
+    }
+
+    @Query("""
+            select s.paymentMethod as paymentMethod,
+                   count(s) as saleCount,
+                   coalesce(sum(s.total), 0) as total
+            from Sale s
+            where s.createdAt >= :from and s.createdAt < :to
+            group by s.paymentMethod
+            """)
+    List<PaymentMethodSummary> summarizeSalesByPaymentMethodBetween(@Param("from") LocalDateTime from,
+                                                                    @Param("to") LocalDateTime to);
+
+    @Query("""
+            select s.paymentMethod as paymentMethod,
+                   count(s) as saleCount,
+                   coalesce(sum(s.total), 0) as total
+            from Sale s
+            where s.status = 'VOIDED' and s.voidedAt >= :from and s.voidedAt < :to
+            group by s.paymentMethod
+            """)
+    List<PaymentMethodSummary> summarizeVoidsByPaymentMethodBetween(@Param("from") LocalDateTime from,
+                                                                    @Param("to") LocalDateTime to);
+
+    @Query("""
+            select s.cashier.id as cashierId,
+                   s.cashier.displayName as displayName,
+                   count(s) as saleCount,
+                   coalesce(sum(case when s.paymentMethod = 'CASH' then s.total else 0 end), 0) as cashTotal,
+                   coalesce(sum(case when s.paymentMethod = 'CARD' then s.total else 0 end), 0) as cardTotal
+            from Sale s
+            where s.createdAt >= :from and s.createdAt < :to
+            group by s.cashier.id, s.cashier.displayName
+            order by s.cashier.displayName asc, s.cashier.id asc
+            """)
+    List<CashierSalesSummary> summarizeCashierSalesBetween(@Param("from") LocalDateTime from,
+                                                           @Param("to") LocalDateTime to);
+
+    @EntityGraph(attributePaths = {"cashier", "voidedBy"})
+    @Query("""
+            select s from Sale s
+            where s.status = 'VOIDED' and s.voidedAt >= :from and s.voidedAt < :to
+            order by s.voidedAt asc, s.id asc
+            """)
+    List<Sale> findVoidedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    interface PaymentMethodSummary {
+        PaymentMethod getPaymentMethod();
+
+        long getSaleCount();
+
+        BigDecimal getTotal();
+    }
+
+    interface CashierSalesSummary {
+        Long getCashierId();
+
+        String getDisplayName();
+
+        long getSaleCount();
+
+        BigDecimal getCashTotal();
+
+        BigDecimal getCardTotal();
     }
 }

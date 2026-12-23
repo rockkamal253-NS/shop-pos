@@ -7,6 +7,8 @@ import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
+import com.example.shoppos.report.DayClosing;
+import com.example.shoppos.report.DayClosingRepository;
 import com.example.shoppos.sale.DiscountType;
 import com.example.shoppos.sale.PaymentMethod;
 import com.example.shoppos.sale.Sale;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -31,11 +34,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -72,6 +77,9 @@ class PostgresFilterQueriesTest {
 
     @Autowired
     private StockMovementRepository stockMovementRepository;
+
+    @Autowired
+    private DayClosingRepository dayClosingRepository;
 
     private User cashier1;
     private User cashier2;
@@ -659,5 +667,78 @@ class PostgresFilterQueriesTest {
         assertThat(rows.get(1).getKnownCost()).isEqualByComparingTo("20.00");
         assertThat(rows.get(1).getProfit()).isEqualByComparingTo("10.00");
         assertThat(rows.get(1).getUnknownCostLines()).isEqualTo(0L);
+    }
+
+    // --- Day closing queries and DayClosingRepository ---
+
+    @Test
+    void dayClosingQueriesAndPersistenceWorkOnPostgres() {
+        dayClosingRepository.deleteAll();
+        User admin = userRepository.save(new User("pg_admin", "hash", "PG Admin", Role.ADMIN));
+
+        LocalDate day = LocalDate.of(2026, 6, 10);
+        LocalDateTime start = day.atStartOfDay();
+        LocalDateTime end = day.plusDays(1).atStartOfDay();
+
+        Sale cash = new Sale(cashier1, new BigDecimal("20.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("20.00"),
+                PaymentMethod.CASH, new BigDecimal("20.00"), BigDecimal.ZERO);
+        cash.setCreatedAt(start.plusHours(9));
+        saleRepository.save(cash);
+
+        Sale card = new Sale(cashier2, new BigDecimal("35.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("35.00"),
+                PaymentMethod.CARD, null, null);
+        card.setCreatedAt(start.plusHours(11));
+        saleRepository.save(card);
+
+        Sale voidedLater = new Sale(cashier1, new BigDecimal("12.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("12.00"),
+                PaymentMethod.CASH, new BigDecimal("15.00"), new BigDecimal("3.00"));
+        voidedLater.setCreatedAt(start.minusDays(1).plusHours(14));
+        voidedLater.setStatus(SaleStatus.VOIDED);
+        voidedLater.setVoidedBy(admin);
+        voidedLater.setVoidReason("Defective");
+        voidedLater.setVoidedAt(start.plusHours(12));
+        saleRepository.save(voidedLater);
+
+        List<SaleRepository.PaymentMethodSummary> salesByMethod =
+                saleRepository.summarizeSalesByPaymentMethodBetween(start, end);
+        assertThat(salesByMethod).hasSize(2);
+
+        List<SaleRepository.PaymentMethodSummary> voidsByMethod =
+                saleRepository.summarizeVoidsByPaymentMethodBetween(start, end);
+        assertThat(voidsByMethod).hasSize(1);
+        assertThat(voidsByMethod.get(0).getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(voidsByMethod.get(0).getTotal()).isEqualByComparingTo("12.00");
+
+        List<SaleRepository.CashierSalesSummary> byCashier =
+                saleRepository.summarizeCashierSalesBetween(start, end);
+        assertThat(byCashier).hasSize(2);
+        assertThat(byCashier.get(0).getDisplayName()).isEqualTo("Cashier One");
+        assertThat(byCashier.get(0).getCashTotal()).isEqualByComparingTo("20.00");
+        assertThat(byCashier.get(1).getDisplayName()).isEqualTo("Cashier Two");
+        assertThat(byCashier.get(1).getCardTotal()).isEqualByComparingTo("35.00");
+
+        List<Sale> voids = saleRepository.findVoidedBetween(start, end);
+        assertThat(voids).hasSize(1);
+        assertThat(voids.get(0).getVoidedBy().getUsername()).isEqualTo("pg_admin");
+
+        DayClosing saved = dayClosingRepository.saveAndFlush(new DayClosing(
+                day, 2L, 1L,
+                new BigDecimal("20.00"), new BigDecimal("12.00"),
+                new BigDecimal("35.00"), new BigDecimal("0.00"),
+                new BigDecimal("50.00"), new BigDecimal("58.00"),
+                new BigDecimal("58.00"), new BigDecimal("0.00"),
+                admin, start.plusHours(21)));
+        assertThat(dayClosingRepository.findByBusinessDate(day)).isPresent();
+        assertThat(saved.getId()).isNotNull();
+
+        assertThatThrownBy(() -> dayClosingRepository.saveAndFlush(new DayClosing(
+                day, 0L, 0L,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                admin, start.plusHours(22))))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }
