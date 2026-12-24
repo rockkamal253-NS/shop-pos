@@ -202,6 +202,7 @@ sequenceDiagram
     else ok
         Acc->>Acc: save new BCrypt hash, clear failed-login counter
         Ctl->>Sess: expireOtherSessions - keep this one
+        Ctl->>Ctl: new device cookie for this browser
         Ctl-->>User: success, other devices are signed out
     end
 ```

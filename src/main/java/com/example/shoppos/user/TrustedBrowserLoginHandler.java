@@ -34,21 +34,25 @@ public class TrustedBrowserLoginHandler extends SavedRequestAwareAuthenticationS
                                         HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
         if (authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal) {
-            Long userId = principal.getId();
-            String passwordHash = principal.getPassword();
-            if (userId != null && passwordHash != null && !passwordHash.isEmpty()) {
-                ResponseCookie cookie = ResponseCookie.from(
-                                TrustedBrowser.cookieName(userId),
-                                TrustedBrowser.token(userId, passwordHash))
-                        .httpOnly(true)
-                        .secure(secureCookie)
-                        .sameSite("Lax")
-                        .path("/")
-                        .maxAge(COOKIE_MAX_AGE)
-                        .build();
-                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-            }
+            remember(response, principal.getId(), principal.getPassword());
         }
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    /** Also used after an own-password change, because the old cookie stops working then. */
+    void remember(HttpServletResponse response, Long userId, String passwordHash) {
+        if (userId == null || passwordHash == null || passwordHash.isEmpty()) {
+            return;
+        }
+        ResponseCookie cookie = ResponseCookie.from(
+                        TrustedBrowser.cookieName(userId),
+                        TrustedBrowser.token(userId, passwordHash))
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(COOKIE_MAX_AGE)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }
