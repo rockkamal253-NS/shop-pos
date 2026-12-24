@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -234,6 +235,55 @@ class TrustedBrowserLoginTest {
                         .param("username", user.getUsername())
                         .param("password", "StrongPass123!"))
                 .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void ownPasswordChangeKeepsThisBrowserKnown() throws Exception {
+        User user = saveUser("tb_ownchg", "StrongPass123!", Role.CASHIER);
+        Cookie oldCookie = loginAndGetDeviceCookie(user, "StrongPass123!");
+
+        // A refused change must not hand out a cookie
+        MvcResult refused = mvc.perform(post("/account/password")
+                        .with(user(new UserPrincipal(user)))
+                        .with(csrf())
+                        .param("currentPassword", "WrongPass")
+                        .param("newPassword", "NewStrongPass456!")
+                        .param("confirmPassword", "NewStrongPass456!"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(refused.getResponse().getCookie("SHOPPOS_DEVICE_" + user.getId())).isNull();
+
+        MvcResult changed = mvc.perform(post("/account/password")
+                        .with(user(new UserPrincipal(user)))
+                        .with(csrf())
+                        .cookie(oldCookie)
+                        .param("currentPassword", "StrongPass123!")
+                        .param("newPassword", "NewStrongPass456!")
+                        .param("confirmPassword", "NewStrongPass456!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andReturn();
+        Cookie newCookie = changed.getResponse().getCookie("SHOPPOS_DEVICE_" + user.getId());
+        assertThat(newCookie).isNotNull();
+        assertThat(newCookie.getValue()).isNotEqualTo(oldCookie.getValue());
+
+        // A stranger blocks unknown browsers
+        for (int i = 0; i < 5; i++) {
+            loginAttemptService.loginFailed(user.getUsername(), false);
+        }
+
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .cookie(oldCookie)
+                        .param("username", user.getUsername())
+                        .param("password", "NewStrongPass456!"))
+                .andExpect(redirectedUrl("/login?error"));
+        mvc.perform(post("/login")
+                        .with(csrf())
+                        .cookie(newCookie)
+                        .param("username", user.getUsername())
+                        .param("password", "NewStrongPass456!"))
                 .andExpect(redirectedUrl("/"));
     }
 }

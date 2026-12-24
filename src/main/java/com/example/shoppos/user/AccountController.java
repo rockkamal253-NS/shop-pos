@@ -1,6 +1,7 @@
 package com.example.shoppos.user;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -19,13 +20,16 @@ public class AccountController {
     private final AccountService accountService;
     private final CurrentUserService currentUserService;
     private final UserSessionService userSessionService;
+    private final TrustedBrowserLoginHandler trustedBrowserLoginHandler;
 
     public AccountController(AccountService accountService,
                              CurrentUserService currentUserService,
-                             UserSessionService userSessionService) {
+                             UserSessionService userSessionService,
+                             TrustedBrowserLoginHandler trustedBrowserLoginHandler) {
         this.accountService = accountService;
         this.currentUserService = currentUserService;
         this.userSessionService = userSessionService;
+        this.trustedBrowserLoginHandler = trustedBrowserLoginHandler;
     }
 
     @GetMapping("/password")
@@ -41,6 +45,7 @@ public class AccountController {
                                  @Valid @ModelAttribute("form") PasswordChangeForm form,
                                  BindingResult binding,
                                  HttpServletRequest request,
+                                 HttpServletResponse response,
                                  RedirectAttributes redirectAttributes) {
         User user = currentUserService.getCurrent(principal);
         boolean success = accountService.changePassword(user, form, binding);
@@ -48,6 +53,7 @@ public class AccountController {
             return "account/password";
         }
         userSessionService.expireOtherSessions(principal.getUsername(), request.getSession().getId());
+        trustedBrowserLoginHandler.remember(response, user.getId(), user.getPassword());
         redirectAttributes.addFlashAttribute("toastSuccess", "Password changed.");
         return "redirect:/";
     }

@@ -58,7 +58,8 @@ flowchart LR
   `SameSite=Lax` cookie valid for 180 days (`Secure` follows `server.servlet.session.cookie.secure`), holding
   an HMAC-SHA256 keyed by the user's current BCrypt password hash. Failures from known browsers and from all
   other browsers are counted separately, so a stranger cannot block a known browser. The cookie stops working
-  when the password changes, and it never signs anybody in or skips the password.
+  when the password changes (the browser used for an own password change gets a new one at once), and it never
+  signs anybody in or skips the password.
 - While an existing account is locked or throttled, the password is not checked and the attempt is not
   counted. Failures for names that do not exist (including a wrong-case spelling of a real name) are always
   counted, under the lowercase name.
