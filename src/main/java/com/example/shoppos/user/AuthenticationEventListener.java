@@ -22,7 +22,7 @@ public class AuthenticationEventListener {
     public void onBadCredentials(AuthenticationFailureBadCredentialsEvent event) {
         if (event.getAuthentication() != null && event.getAuthentication().getName() != null) {
             String username = event.getAuthentication().getName();
-            boolean limitReached = loginAttemptService.loginFailed(username);
+            boolean limitReached = loginAttemptService.loginFailed(username, TrustedBrowser.currentAttemptTrusted());
             auditService.recordLogin(AuditAction.LOGIN_FAILED, username);
             if (limitReached) {
                 auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, username);
@@ -34,7 +34,7 @@ public class AuthenticationEventListener {
     public void onAuthenticationSuccess(AuthenticationSuccessEvent event) {
         if (event.getAuthentication() != null && event.getAuthentication().getName() != null) {
             String username = event.getAuthentication().getName();
-            loginAttemptService.loginSucceeded(username);
+            loginAttemptService.loginSucceeded(username, TrustedBrowser.currentAttemptTrusted());
             auditService.recordLogin(AuditAction.LOGIN_SUCCESS, username);
         }
     }

@@ -422,6 +422,89 @@ class LoginAttemptServiceTest {
         assertThat(service.isLocked("cashier1", Role.CASHIER)).isFalse();
     }
 
+    @Test
+    void untrustedFailuresLockUntrustedSideOnlyForCashierAndAdmin() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("cashier1", false);
+            service.loginFailed("admin1", false);
+        }
+        assertThat(service.isLocked("cashier1", Role.CASHIER, false)).isTrue();
+        assertThat(service.isLocked("cashier1", Role.CASHIER, true)).isFalse();
+        assertThat(service.isLocked("admin1", Role.ADMIN, false)).isTrue();
+        assertThat(service.isLocked("admin1", Role.ADMIN, true)).isFalse();
+    }
+
+    @Test
+    void trustedFailuresLockTrustedSideOnly() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("cashier1", true);
+            service.loginFailed("admin1", true);
+        }
+        assertThat(service.isLocked("cashier1", Role.CASHIER, true)).isTrue();
+        assertThat(service.isLocked("cashier1", Role.CASHIER, false)).isFalse();
+        assertThat(service.isLocked("admin1", Role.ADMIN, true)).isTrue();
+        assertThat(service.isLocked("admin1", Role.ADMIN, false)).isFalse();
+    }
+
+    @Test
+    void loginSucceededWithoutTrustedFlagClearsBothCounters() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("user1", true);
+            service.loginFailed("user1", false);
+        }
+        assertThat(service.isLocked("user1", Role.CASHIER, true)).isTrue();
+        assertThat(service.isLocked("user1", Role.CASHIER, false)).isTrue();
+
+        service.loginSucceeded("user1");
+
+        assertThat(service.isLocked("user1", Role.CASHIER, true)).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER, false)).isFalse();
+    }
+
+    @Test
+    void loginSucceededTrustedLeavesUntrustedCounter() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("user1", true);
+            service.loginFailed("user1", false);
+        }
+
+        service.loginSucceeded("user1", true);
+
+        assertThat(service.isLocked("user1", Role.CASHIER, true)).isFalse();
+        assertThat(service.isLocked("user1", Role.CASHIER, false)).isTrue();
+    }
+
+    @Test
+    void prefixedUsernamesCannotReachPlainUsernameCounters() {
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("T:admin", false);
+            service.loginFailed("U:admin", true);
+        }
+        assertThat(service.isLocked("admin", Role.ADMIN, true)).isFalse();
+        assertThat(service.isLocked("admin", Role.ADMIN, false)).isFalse();
+    }
+
+    @Test
+    void limitReachedLogLineShowsPlainUsernameWithoutPrefix() {
+        logbackLogger = (Logger) LoggerFactory.getLogger(LoginAttemptService.class);
+        listAppender = new ListAppender<>();
+        listAppender.start();
+        logbackLogger.addAppender(listAppender);
+
+        for (int i = 0; i < 5; i++) {
+            service.loginFailed("plainuser", true);
+        }
+
+        List<ILoggingEvent> warnEvents = listAppender.list.stream()
+                .filter(e -> e.getLevel() == Level.WARN)
+                .toList();
+        assertThat(warnEvents).hasSize(1);
+        assertThat(warnEvents.get(0).getFormattedMessage())
+                .contains("user 'plainuser'")
+                .doesNotContain("T:plainuser")
+                .doesNotContain("U:plainuser");
+    }
+
     private static class MutableClock extends Clock {
         private Instant now;
         private final ZoneId zone;

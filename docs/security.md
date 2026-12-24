@@ -51,8 +51,14 @@ flowchart LR
     thr --> reset["Counter clears 10 minutes after the 5th failure,<br/>or on a successful login"]
 ```
 
-- Admins are never locked out completely, so a stranger guessing passwords cannot keep the only admin out of
-  the system; they are slowed down instead.
+- During an attack an admin can still sign in from a browser they used before; a new browser may have to
+  wait up to 5 minutes per attempt (the counter resets 10 minutes after the 5th failure, or on a successful
+  login).
+- **Device cookie (`SHOPPOS_DEVICE_<userId>`):** after a successful login the browser gets an `HttpOnly`,
+  `SameSite=Lax` cookie valid for 180 days (`Secure` follows `server.servlet.session.cookie.secure`), holding
+  an HMAC-SHA256 keyed by the user's current BCrypt password hash. Failures from known browsers and from all
+  other browsers are counted separately, so a stranger cannot block a known browser. The cookie stops working
+  when the password changes, and it never signs anybody in or skips the password.
 - While an existing account is locked or throttled, the password is not checked and the attempt is not
   counted. Failures for names that do not exist (including a wrong-case spelling of a real name) are always
   counted, under the lowercase name.
@@ -126,7 +132,7 @@ inserts rows; the one exception is the nightly purge of old login rows.
 
 | Event (`action`) | Recorded by |
 |---|---|
-| `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` |
+| `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` (and `AccountService` for `LOGIN_FAILED` / `LOGIN_LIMIT_REACHED` on a wrong current password) |
 | `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
 | `PASSWORD_CHANGED` (own password) | `AccountService` |
 | `SALE_VOIDED` (total, item count and reason) | `SaleService.voidSale` |
@@ -141,9 +147,13 @@ inserts rows; the one exception is the nightly purge of old login rows.
 - Usernames go through `LogSanitizer.safe`; other text has control characters replaced and is cut to the
   column size (details at most 1,000 characters).
 - Failed-login rows are rate-limited so password guessing cannot flood the table: at most one row per
-  username per minute and 20 rows per minute in total; suppressed rows are counted in a log warning.
-- `AuditPurgeJob` runs every day at 03:00 (shop time zone) and deletes `LOGIN_SUCCESS` and `LOGIN_FAILED`
-  rows older than 90 days (`app.audit.login-retention-days`). All other rows are kept.
+  username per minute and 20 rows per minute in total; `LOGIN_LIMIT_REACHED` has its own limit of 10 rows per
+  minute in total. Suppressed rows are counted in a log warning.
+- `AuditPurgeJob` runs every day at 03:00 (shop time zone) and deletes `LOGIN_SUCCESS`, `LOGIN_FAILED` and
+  `LOGIN_LIMIT_REACHED` rows older than 90 days (`app.audit.login-retention-days`). All other rows are kept.
+- Decimal number inputs over 40 characters or with an extreme exponent are refused by `SafeDecimalConverter`
+  before parsing or any calculation (registered as both a Spring `Converter` and a custom `PropertyEditor` via
+  `@InitBinder` so Spring never falls back to `CustomNumberEditor`).
 - There is no screen for the audit log yet; read it with SQL.
 
 ## Startup guards

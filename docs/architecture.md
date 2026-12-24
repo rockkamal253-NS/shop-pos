@@ -92,8 +92,8 @@ flowchart TB
 
 | Package | Contents |
 |---|---|
-| `common` | `SecurityConfig` (CSP, `Clock` in `Africa/Cairo`, session registry), session mutex, `FormatService` for money and dates, `GlobalExceptionHandler`, `LogSanitizer` |
-| `user` | `User` and `Role`, admin seed, dev sample data, `LoginAttemptService` (lockout and throttle), session expiry, `PasswordPolicy`, user admin, change password |
+| `common` | `SecurityConfig` (CSP, `Clock` in `Africa/Cairo`, session registry), session mutex, `FormatService` for money and dates, `GlobalExceptionHandler`, `LogSanitizer`, `SafeDecimalConverter` |
+| `user` | `User` and `Role`, admin seed, dev sample data, `LoginAttemptService` (lockout and throttle), `TrustedBrowser` (device cookie), session expiry, `PasswordPolicy`, user admin, change password |
 | `product` | `Product` (with `@Version`), `Category`, their services, controllers and forms |
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |

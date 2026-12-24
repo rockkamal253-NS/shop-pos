@@ -32,6 +32,7 @@ public class AuditService {
     static final int MAX_TARGET_LABEL_LENGTH = 150;
     static final int MAX_DETAILS_LENGTH = 1000;
     static final int MAX_FAILED_PER_MINUTE = 20;
+    static final int MAX_LIMIT_REACHED_PER_MINUTE = 10;
     static final int MAX_TRACKED_FAILED_USERS = 1000;
 
     private final AuditRepository repository;
@@ -39,6 +40,7 @@ public class AuditService {
     private final TransactionTemplate loginTxTemplate;
 
     private final Deque<Instant> recentFailedTimes = new ArrayDeque<>();
+    private final Deque<Instant> recentLimitReachedTimes = new ArrayDeque<>();
     private final Map<String, Instant> lastFailedByUser = new LinkedHashMap<>(16, 0.75f, false);
     private Instant lastSuppressedWarnAt;
     private int suppressedCount;
@@ -73,6 +75,9 @@ public class AuditService {
             if (action == AuditAction.LOGIN_FAILED && !allowFailedLogin(safeUsername, now)) {
                 return;
             }
+            if (action == AuditAction.LOGIN_LIMIT_REACHED && !allowLimitReached(now)) {
+                return;
+            }
             AuditEntry entry = new AuditEntry(
                     LocalDateTime.ofInstant(now, clock.getZone()),
                     safeUsername,
@@ -91,14 +96,8 @@ public class AuditService {
 
     private synchronized boolean allowFailedLogin(String safeUsername, Instant now) {
         Instant oneMinuteAgo = now.minus(1, ChronoUnit.MINUTES);
-        while (!recentFailedTimes.isEmpty() && !recentFailedTimes.peekFirst().isAfter(oneMinuteAgo)) {
-            recentFailedTimes.pollFirst();
-        }
-        if (suppressedCount > 0 && lastSuppressedWarnAt != null && !lastSuppressedWarnAt.isAfter(oneMinuteAgo)) {
-            log.warn("Audit: {} login-failure rows suppressed in the last minute", suppressedCount);
-            suppressedCount = 0;
-            lastSuppressedWarnAt = null;
-        }
+        pruneOlderThan(recentFailedTimes, oneMinuteAgo);
+        flushSuppressedIfDue(oneMinuteAgo);
 
         String userKey = safeUsername.toLowerCase(Locale.ROOT);
         Instant lastForUser = lastFailedByUser.get(userKey);
@@ -106,12 +105,7 @@ public class AuditService {
         boolean globalRateLimited = recentFailedTimes.size() >= MAX_FAILED_PER_MINUTE;
 
         if (userRateLimited || globalRateLimited) {
-            suppressedCount++;
-            if (lastSuppressedWarnAt == null || !lastSuppressedWarnAt.isAfter(oneMinuteAgo)) {
-                log.warn("Audit: {} login-failure rows suppressed in the last minute", suppressedCount);
-                suppressedCount = 0;
-                lastSuppressedWarnAt = now;
-            }
+            recordSuppressed(now, oneMinuteAgo);
             return false;
         }
 
@@ -122,6 +116,43 @@ public class AuditService {
         }
         lastFailedByUser.put(userKey, now);
         return true;
+    }
+
+    private synchronized boolean allowLimitReached(Instant now) {
+        Instant oneMinuteAgo = now.minus(1, ChronoUnit.MINUTES);
+        pruneOlderThan(recentLimitReachedTimes, oneMinuteAgo);
+        flushSuppressedIfDue(oneMinuteAgo);
+
+        if (recentLimitReachedTimes.size() >= MAX_LIMIT_REACHED_PER_MINUTE) {
+            recordSuppressed(now, oneMinuteAgo);
+            return false;
+        }
+
+        recentLimitReachedTimes.addLast(now);
+        return true;
+    }
+
+    private static void pruneOlderThan(Deque<Instant> timestamps, Instant cutoff) {
+        while (!timestamps.isEmpty() && !timestamps.peekFirst().isAfter(cutoff)) {
+            timestamps.pollFirst();
+        }
+    }
+
+    private void flushSuppressedIfDue(Instant oneMinuteAgo) {
+        if (suppressedCount > 0 && lastSuppressedWarnAt != null && !lastSuppressedWarnAt.isAfter(oneMinuteAgo)) {
+            log.warn("Audit: {} login-failure rows suppressed in the last minute", suppressedCount);
+            suppressedCount = 0;
+            lastSuppressedWarnAt = null;
+        }
+    }
+
+    private void recordSuppressed(Instant now, Instant oneMinuteAgo) {
+        suppressedCount++;
+        if (lastSuppressedWarnAt == null || !lastSuppressedWarnAt.isAfter(oneMinuteAgo)) {
+            log.warn("Audit: {} login-failure rows suppressed in the last minute", suppressedCount);
+            suppressedCount = 0;
+            lastSuppressedWarnAt = now;
+        }
     }
 
     private Actor currentActor() {

@@ -43,4 +43,24 @@ class AuditPurgeJobTest {
         assertThat(remainingIds).containsExactlyInAnyOrder(recentSuccess.getId(), oldUserCreated.getId());
         assertThat(remainingIds).doesNotContain(oldSuccess.getId(), oldFailed.getId());
     }
+
+    @Test
+    void purgesLoginLimitReachedOlderThanRetentionDaysOnly() {
+        ZoneId zone = ZoneId.of("Africa/Cairo");
+        Clock clock = Clock.fixed(Instant.parse("2026-12-17T03:00:00Z"), zone);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        AuditEntry oldLimit = auditRepository.save(new AuditEntry(
+                now.minusDays(91), "old_limited", null, AuditAction.LOGIN_LIMIT_REACHED, null, null, null, null));
+        AuditEntry recentLimit = auditRepository.save(new AuditEntry(
+                now.minusDays(89), "recent_limited", null, AuditAction.LOGIN_LIMIT_REACHED, null, null, null, null));
+
+        AuditPurgeJob job = new AuditPurgeJob(auditRepository, clock, 90);
+        int deleted = job.purgeExpiredLogins();
+
+        assertThat(deleted).isEqualTo(1);
+        List<Long> remainingIds = auditRepository.findAll().stream().map(AuditEntry::getId).toList();
+        assertThat(remainingIds).contains(recentLimit.getId());
+        assertThat(remainingIds).doesNotContain(oldLimit.getId());
+    }
 }

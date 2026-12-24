@@ -157,6 +157,27 @@ class AuditServiceTest {
         verify(repository, times(43)).save(any());
     }
 
+    @Test
+    void loginLimitReachedIsRateLimitedSeparatelyFromFailedAndSuccess() {
+        for (int i = 1; i <= 11; i++) {
+            auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "victim" + i);
+        }
+        verify(repository, times(10)).save(any());
+        assertThat(logAppender.list)
+                .anyMatch(e -> e.getLevel() == Level.WARN
+                        && e.getFormattedMessage().contains("rows suppressed in the last minute"));
+
+        // Reaching limit-reached cap does not suppress LOGIN_FAILED or LOGIN_SUCCESS
+        auditService.recordLogin(AuditAction.LOGIN_FAILED, "other_user");
+        auditService.recordLogin(AuditAction.LOGIN_SUCCESS, "admin");
+        verify(repository, times(12)).save(any());
+
+        // After 61 s it saves LOGIN_LIMIT_REACHED again
+        clock.advanceSeconds(61);
+        auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "victim_after");
+        verify(repository, times(13)).save(any());
+    }
+
     private static final class MutableClock extends Clock {
         private Instant instant;
         private final ZoneId zone;
