@@ -28,7 +28,8 @@ public class AccountService {
 
     @Transactional
     public boolean changePassword(User user, PasswordChangeForm form, BindingResult binding) {
-        if (loginAttemptService.isLocked(user.getUsername(), user.getRole())) {
+        boolean trusted = TrustedBrowser.check(user.getId(), user.getPassword());
+        if (loginAttemptService.isLocked(user.getUsername(), user.getRole(), trusted)) {
             binding.rejectValue("currentPassword", "account.locked", "Account is temporarily locked. Try again later.");
             return false;
         }
@@ -38,7 +39,11 @@ public class AccountService {
         String confirmPassword = form.getConfirmPassword() != null ? form.getConfirmPassword() : "";
 
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            loginAttemptService.loginFailed(user.getUsername());
+            boolean limitReached = loginAttemptService.loginFailed(user.getUsername(), trusted);
+            auditService.recordLogin(AuditAction.LOGIN_FAILED, user.getUsername());
+            if (limitReached) {
+                auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, user.getUsername());
+            }
             binding.rejectValue("currentPassword", "currentPassword.incorrect", "Current password is incorrect.");
         }
 

@@ -17,7 +17,8 @@ public class AuditPurgeJob {
     private static final Logger log = LoggerFactory.getLogger(AuditPurgeJob.class);
     private static final List<AuditAction> LOGIN_ACTIONS = List.of(
             AuditAction.LOGIN_SUCCESS,
-            AuditAction.LOGIN_FAILED
+            AuditAction.LOGIN_FAILED,
+            AuditAction.LOGIN_LIMIT_REACHED
     );
 
     private final AuditRepository repository;

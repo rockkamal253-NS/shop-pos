@@ -19,6 +19,8 @@ import java.util.Map;
 public class LoginAttemptService {
 
     private static final Logger log = LoggerFactory.getLogger(LoginAttemptService.class);
+    private static final String TRUSTED_PREFIX = "T:";
+    private static final String UNTRUSTED_PREFIX = "U:";
     private static final int ADMIN_THROTTLE_MAX_SECONDS = 300;
 
     private final Clock clock;
@@ -59,10 +61,14 @@ public class LoginAttemptService {
     }
 
     public synchronized boolean isLocked(String rawUsername, Role role) {
+        return isLocked(rawUsername, role, false);
+    }
+
+    public synchronized boolean isLocked(String rawUsername, Role role, boolean trusted) {
         if (rawUsername == null) {
             return false;
         }
-        String key = normalize(rawUsername);
+        String key = key(rawUsername, trusted);
         AttemptState state = attempts.get(key);
         if (state == null) {
             return false;
@@ -81,10 +87,15 @@ public class LoginAttemptService {
     }
 
     public synchronized boolean loginFailed(String rawUsername) {
+        return loginFailed(rawUsername, false);
+    }
+
+    public synchronized boolean loginFailed(String rawUsername, boolean trusted) {
         if (rawUsername == null) {
             return false;
         }
-        String key = normalize(rawUsername);
+        String plain = normalize(rawUsername);
+        String key = key(rawUsername, trusted);
         Instant now = clock.instant();
         AttemptState state = attempts.get(key);
         if (state == null) {
@@ -105,12 +116,12 @@ public class LoginAttemptService {
         if (state.failureCount >= maxAttempts && state.lockedUntil == null) {
             state.lockedUntil = now.plus(lockMinutes, ChronoUnit.MINUTES);
             log.warn("Login failure limit reached for user '{}' ({} failed attempts); a cashier is locked until {}, an admin is throttled",
-                    LogSanitizer.safe(key), state.failureCount, state.lockedUntil);
+                    LogSanitizer.safe(plain), state.failureCount, state.lockedUntil);
             limitReached = true;
         }
         if (state.failureCount > 100
                 && (state.lastGuessWarningAt == null || !now.isBefore(state.lastGuessWarningAt.plus(1, ChronoUnit.MINUTES)))) {
-            log.warn("Possible guessing against user '{}'", LogSanitizer.safe(key));
+            log.warn("Possible guessing against user '{}'", LogSanitizer.safe(plain));
             state.lastGuessWarningAt = now;
         }
         return limitReached;
@@ -140,7 +151,15 @@ public class LoginAttemptService {
         if (rawUsername == null) {
             return;
         }
-        attempts.remove(normalize(rawUsername));
+        attempts.remove(key(rawUsername, true));
+        attempts.remove(key(rawUsername, false));
+    }
+
+    public synchronized void loginSucceeded(String rawUsername, boolean trusted) {
+        if (rawUsername == null) {
+            return;
+        }
+        attempts.remove(key(rawUsername, trusted));
     }
 
     synchronized void reset() {
@@ -155,6 +174,10 @@ public class LoginAttemptService {
         int exponent = Math.min(failureCount - maxAttempts, 10);
         long wait = (long) adminThrottleSeconds << exponent;
         return Math.min(wait, ADMIN_THROTTLE_MAX_SECONDS);
+    }
+
+    private String key(String username, boolean trusted) {
+        return (trusted ? TRUSTED_PREFIX : UNTRUSTED_PREFIX) + normalize(username);
     }
 
     private String normalize(String username) {

@@ -159,7 +159,7 @@ sequenceDiagram
         UDS-->>Sec: not found - reported as bad credentials
         Sec->>LAS: loginFailed(username)
     else known user
-        UDS->>LAS: isLocked(username, role)
+        UDS->>LAS: isLocked(username, role, known browser?)
         UDS-->>Sec: user, marked locked if LAS says so
         alt locked or disabled
             Sec-->>User: /login?error - password NOT checked, attempt NOT counted
@@ -174,7 +174,9 @@ sequenceDiagram
 ```
 
 Every failure shows the same message ("Invalid username or password, or too many attempts. Try again later."),
-so the page never reveals whether a username exists, is locked or is disabled.
+so the page never reveals whether a username exists, is locked or is disabled. Known browsers (carrying a valid
+`SHOPPOS_DEVICE_<userId>` cookie) and all other browsers use separate counters, so a stranger cannot block a
+known browser.
 
 ## Change own password (UC8)
 
@@ -192,7 +194,7 @@ sequenceDiagram
     Acc->>LAS: locked? then refuse
     Acc->>Acc: current password matches?
     alt wrong current password
-        Acc->>LAS: loginFailed - counts toward the lockout
+        Acc->>LAS: loginFailed - counts toward the lockout, and records LOGIN_FAILED / LOGIN_LIMIT_REACHED
     end
     Acc->>Acc: PasswordPolicy, differs from current, confirm matches
     alt any error
@@ -255,6 +257,8 @@ stateDiagram-v2
 ```
 
 While an existing account is locked or throttled, its sign-in attempts are rejected without checking the
-password and are not counted. Names are matched exactly but counted in lowercase, so a wrong-case spelling
-("Cashier1") is an unknown name: it is always counted, and it adds to the real user's counter. A
-restart clears every counter.
+password and are not counted. This state machine exists twice per username: once for known browsers (carrying
+a valid `SHOPPOS_DEVICE_<userId>` cookie) and once for all other browsers; a successful login clears only its
+own counter, while an admin password reset or own password change clears both. Names are matched exactly but
+counted in lowercase, so a wrong-case spelling ("Cashier1") is an unknown name: it is always counted, and it
+adds to the real user's untrusted counter. A restart clears every counter.

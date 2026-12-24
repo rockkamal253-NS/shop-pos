@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -162,5 +164,41 @@ class AccountServiceTest {
         assertThat(validResult).isTrue();
         assertThat(validBinding.hasErrors()).isFalse();
         verify(userRepository).save(admin);
+    }
+
+    @Test
+    void wrongCurrentPasswordAuditsFailuresAndLimitReachedButNotWhenAlreadyLocked() {
+        User user = createTestUser("currentPass123");
+        PasswordChangeForm wrongForm = new PasswordChangeForm("wrongPass123", "newPassword123", "newPassword123");
+
+        for (int i = 1; i <= 4; i++) {
+            BindingResult binding = new BeanPropertyBindingResult(wrongForm, "form");
+            assertThat(accountService.changePassword(user, wrongForm, binding)).isFalse();
+        }
+        verify(auditService, times(4)).recordLogin(AuditAction.LOGIN_FAILED, "testuser");
+        verify(auditService, never()).recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "testuser");
+
+        // 5th wrong password triggers LOGIN_LIMIT_REACHED
+        BindingResult fifthBinding = new BeanPropertyBindingResult(wrongForm, "form");
+        assertThat(accountService.changePassword(user, wrongForm, fifthBinding)).isFalse();
+        verify(auditService, times(5)).recordLogin(AuditAction.LOGIN_FAILED, "testuser");
+        verify(auditService, times(1)).recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "testuser");
+
+        // 6th attempt while locked records nothing more
+        BindingResult sixthBinding = new BeanPropertyBindingResult(wrongForm, "form");
+        assertThat(accountService.changePassword(user, wrongForm, sixthBinding)).isFalse();
+        verify(auditService, times(5)).recordLogin(AuditAction.LOGIN_FAILED, "testuser");
+        verify(auditService, times(1)).recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "testuser");
+    }
+
+    @Test
+    void successfulPasswordChangeRecordsNoLoginFailed() {
+        User user = createTestUser("currentPass123");
+        PasswordChangeForm form = new PasswordChangeForm("currentPass123", "newPassword123", "newPassword123");
+        BindingResult binding = new BeanPropertyBindingResult(form, "form");
+
+        assertThat(accountService.changePassword(user, form, binding)).isTrue();
+        verify(auditService, never()).recordLogin(AuditAction.LOGIN_FAILED, "testuser");
+        verify(auditService, never()).recordLogin(AuditAction.LOGIN_LIMIT_REACHED, "testuser");
     }
 }
