@@ -56,7 +56,7 @@ flowchart TB
 
     subgraph svc["Service layer - @Transactional"]
         cart["CartService<br/>session cart + totals view"]
-        sale["SaleService<br/>completeSale, voidSale, search"]
+        sale["SaleService / SaleReturnService<br/>completeSale, voidSale, returnItems, search"]
         inv["InventoryService<br/>adjust, record movement"]
         prod["ProductService<br/>CategoryService"]
         dash["DashboardService"]
@@ -96,7 +96,7 @@ flowchart TB
 | `user` | `User` and `Role`, admin seed, dev sample data, `LoginAttemptService` (lockout and throttle), `TrustedBrowser` (device cookie), session expiry, `PasswordPolicy`, user admin, change password |
 | `product` | `Product` (with `@Version`), `Category`, their services, controllers and forms |
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
-| `sale` | `Sale` and `SaleItem` snapshots, session `Cart`, checkout and void, the register (POS), receipts, sales history |
+| `sale` | `Sale`, `SaleItem`, `SaleReturn`, `SaleReturnItem`, session `Cart`, checkout, void and partial returns, the register (POS), receipts, sales history |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
 | `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |

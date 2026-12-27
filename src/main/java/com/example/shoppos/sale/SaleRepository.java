@@ -1,9 +1,11 @@
 package com.example.shoppos.sale;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,6 +18,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     @EntityGraph(attributePaths = {"cashier", "items", "voidedBy"})
     Optional<Sale> findWithDetailsById(Long id);
+
+    @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
+    @Query("select s from Sale s where s.id = :id")
+    Optional<Sale> findForUpdateById(@Param("id") Long id);
 
     @EntityGraph(attributePaths = {"cashier"})
     @Query("""
@@ -32,6 +38,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     @Query("select coalesce(sum(s.total), 0) from Sale s " +
             "where s.status = 'COMPLETED' and s.createdAt >= :from and s.createdAt < :to")
     BigDecimal revenueBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("select coalesce(sum(r.refundAmount), 0) from SaleReturn r " +
+            "where r.createdAt >= :from and r.createdAt < :to")
+    BigDecimal refundsBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Query("select count(s) from Sale s " +
             "where s.status = 'COMPLETED' and s.createdAt >= :from and s.createdAt < :to")

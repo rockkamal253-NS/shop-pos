@@ -15,6 +15,9 @@ import com.example.shoppos.sale.Sale;
 import com.example.shoppos.sale.SaleItem;
 import com.example.shoppos.sale.SaleItemRepository;
 import com.example.shoppos.sale.SaleRepository;
+import com.example.shoppos.sale.SaleReturn;
+import com.example.shoppos.sale.SaleReturnItem;
+import com.example.shoppos.sale.SaleReturnRepository;
 import com.example.shoppos.sale.SaleStatus;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
@@ -81,12 +84,19 @@ class PostgresFilterQueriesTest {
     @Autowired
     private DayClosingRepository dayClosingRepository;
 
+    @Autowired
+    private SaleReturnRepository saleReturnRepository;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
     private User cashier1;
     private User cashier2;
     private LocalDateTime baseTime;
 
     @BeforeEach
     void setUp() {
+        saleReturnRepository.deleteAll();
         saleRepository.deleteAll();
         productRepository.deleteAll();
         categoryRepository.deleteAll();
@@ -739,6 +749,109 @@ class PostgresFilterQueriesTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 admin, start.plusHours(22))))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // --- Sale returns queries and constraints (TASK-27) ---
+
+    @Test
+    void saleReturnQueriesWorkWithDataAndEmptyPeriodOnPostgres() {
+        User admin = userRepository.save(new User("ret_pg_admin", "hash", "Return Admin", Role.ADMIN));
+        List<Product> allProducts = productRepository.findAll();
+        Product milk = allProducts.get(0);  // cost 10.00, sell 15.00
+        Product bread = allProducts.get(1); // cost 5.00, sell 8.00
+
+        LocalDateTime saleTime = LocalDateTime.of(2026, 12, 1, 10, 0);
+        LocalDateTime returnTime = LocalDateTime.of(2026, 12, 5, 14, 0);
+        LocalDateTime from = LocalDateTime.of(2026, 12, 5, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 6, 0, 0);
+
+        Sale sale = new Sale(cashier1, new BigDecimal("23.00"), DiscountType.AMOUNT,
+                new BigDecimal("3.00"), new BigDecimal("3.00"), new BigDecimal("20.00"),
+                PaymentMethod.CASH, new BigDecimal("20.00"), BigDecimal.ZERO);
+        sale.setCreatedAt(saleTime);
+        SaleItem milkItem = new SaleItem(milk, 1, new BigDecimal("15.00"));
+        SaleItem breadItem = new SaleItem(bread, 1, new BigDecimal("8.00"));
+        sale.addItem(milkItem);
+        sale.addItem(breadItem);
+        sale = saleRepository.saveAndFlush(sale);
+
+        SaleReturn ret = new SaleReturn(sale, returnTime, admin, "Return test",
+                new BigDecimal("23.00"), new BigDecimal("20.00"));
+        ret.addItem(new SaleReturnItem(milkItem, 1, true, new BigDecimal("15.00")));
+        ret.addItem(new SaleReturnItem(breadItem, 1, false, new BigDecimal("8.00")));
+        saleReturnRepository.saveAndFlush(ret);
+
+        // With data
+        assertThat(saleRepository.refundsBetween(from, to)).isEqualByComparingTo("20.00");
+
+        List<SaleReturnRepository.PaymentMethodRefundSummary> byMethod =
+                saleReturnRepository.summarizeByPaymentMethodBetween(from, to);
+        assertThat(byMethod).hasSize(1);
+        assertThat(byMethod.get(0).getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(byMethod.get(0).getTotal()).isEqualByComparingTo("20.00");
+
+        SaleReturnRepository.ReturnTotals totals = saleReturnRepository.summarizeTotalsBetween(from, to);
+        assertThat(totals.getGrossAmount()).isEqualByComparingTo("23.00");
+        assertThat(totals.getRefundAmount()).isEqualByComparingTo("20.00");
+        assertThat(totals.getRestockedKnownCost()).isEqualByComparingTo("10.00");
+
+        List<SaleReturnRepository.ProductReturnRow> byProduct =
+                saleReturnRepository.findProductReturnsBetween(from, to);
+        assertThat(byProduct).hasSize(2);
+
+        List<SaleReturn> list = saleReturnRepository.findBetween(from, to);
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getReturnedBy().getUsername()).isEqualTo("ret_pg_admin");
+
+        // Empty period
+        LocalDateTime emptyFrom = LocalDateTime.of(2027, 1, 1, 0, 0);
+        LocalDateTime emptyTo = LocalDateTime.of(2027, 1, 2, 0, 0);
+        assertThat(saleRepository.refundsBetween(emptyFrom, emptyTo)).isEqualByComparingTo("0.00");
+        assertThat(saleReturnRepository.summarizeByPaymentMethodBetween(emptyFrom, emptyTo)).isEmpty();
+        SaleReturnRepository.ReturnTotals emptyTotals =
+                saleReturnRepository.summarizeTotalsBetween(emptyFrom, emptyTo);
+        assertThat(emptyTotals.getGrossAmount()).isEqualByComparingTo("0.00");
+        assertThat(emptyTotals.getRefundAmount()).isEqualByComparingTo("0.00");
+        assertThat(emptyTotals.getRestockedKnownCost()).isEqualByComparingTo("0.00");
+        assertThat(saleReturnRepository.findProductReturnsBetween(emptyFrom, emptyTo)).isEmpty();
+        assertThat(saleReturnRepository.findBetween(emptyFrom, emptyTo)).isEmpty();
+    }
+
+    @Test
+    void returnRestoreConstraintAndRefundCheckAreEnforcedOnPostgres() {
+        User admin = userRepository.save(new User("chk_pg_admin", "hash", "Check Admin", Role.ADMIN));
+        Product milk = productRepository.findAll().get(0);
+
+        // RETURN_RESTORE is accepted
+        StockMovement m = new StockMovement(milk, MovementType.RETURN_RESTORE, 1, 51,
+                "RETURN #1", admin, "Restocked");
+        assertThat(stockMovementRepository.saveAndFlush(m).getId()).isNotNull();
+
+        // Unknown movement type is refused by chk_movement_type
+        assertThatThrownBy(() -> {
+            entityManager.createNativeQuery(
+                    "INSERT INTO stock_movements (product_id, movement_type, quantity_delta, stock_after, user_id) " +
+                            "VALUES (:pid, 'UNKNOWN_TYPE', 1, 52, :uid)")
+                    .setParameter("pid", milk.getId())
+                    .setParameter("uid", admin.getId())
+                    .executeUpdate();
+            entityManager.flush();
+        }).isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void refundCheckRefusesRefundAboveGrossOnPostgres() {
+        User admin = userRepository.save(new User("chk2_pg_admin", "hash", "Check2 Admin", Role.ADMIN));
+        Sale sale = new Sale(cashier1, new BigDecimal("15.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("15.00"),
+                PaymentMethod.CASH, new BigDecimal("15.00"), BigDecimal.ZERO);
+        sale.setCreatedAt(baseTime);
+        sale = saleRepository.saveAndFlush(sale);
+
+        SaleReturn invalid = new SaleReturn(sale, baseTime.plusHours(1), admin, "Too high",
+                new BigDecimal("10.00"), new BigDecimal("12.00"));
+        assertThatThrownBy(() -> saleReturnRepository.saveAndFlush(invalid))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

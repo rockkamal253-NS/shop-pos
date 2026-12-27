@@ -11,12 +11,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,6 +88,12 @@ public class Sale {
     @BatchSize(size = 50)
     private List<SaleItem> items = new ArrayList<>();
 
+    @OneToMany(mappedBy = "sale", cascade = jakarta.persistence.CascadeType.ALL,
+            orphanRemoval = true)
+    @BatchSize(size = 50)
+    @OrderBy("id")
+    private List<SaleReturn> returns = new ArrayList<>();
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -127,9 +136,56 @@ public class Sale {
     }
 
     /** Total number of units across all items (display helper for templates). */
-    @jakarta.persistence.Transient
+    @Transient
     public int getItemCount() {
         return items.stream().mapToInt(SaleItem::getQuantity).sum();
+    }
+
+    @Transient
+    public BigDecimal getRefundedTotal() {
+        return returns.stream()
+                .map(SaleReturn::getRefundAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Transient
+    public BigDecimal getNetPaid() {
+        return total.subtract(getRefundedTotal()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Transient
+    public int returnedQuantity(SaleItem item) {
+        if (item == null || item.getId() == null) {
+            return 0;
+        }
+        int sum = 0;
+        for (SaleReturn saleReturn : returns) {
+            for (SaleReturnItem ri : saleReturn.getItems()) {
+                if (ri.getSaleItem() != null && item.getId().equals(ri.getSaleItem().getId())) {
+                    sum += ri.getQuantity();
+                }
+            }
+        }
+        return sum;
+    }
+
+    @Transient
+    public int remainingQuantity(SaleItem item) {
+        if (item == null) {
+            return 0;
+        }
+        return Math.max(0, item.getQuantity() - returnedQuantity(item));
+    }
+
+    @Transient
+    public boolean hasReturns() {
+        return !returns.isEmpty();
+    }
+
+    @Transient
+    public boolean isFullyReturned() {
+        return !items.isEmpty() && items.stream().allMatch(item -> remainingQuantity(item) == 0);
     }
 
     public Long getId() {
@@ -210,6 +266,10 @@ public class Sale {
 
     public List<SaleItem> getItems() {
         return items;
+    }
+
+    public List<SaleReturn> getReturns() {
+        return returns;
     }
 
     public LocalDateTime getCreatedAt() {

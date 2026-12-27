@@ -109,7 +109,7 @@ sequenceDiagram
     Ctl->>Sales: voidSale(id, admin, reason) - @PreAuthorize ADMIN
     Sales->>Sales: reason given, at most 255 chars, else refuse
     Sales->>DB: load sale with items
-    Sales->>Sales: refuse if already VOIDED
+    Sales->>Sales: refuse if already VOIDED or has returns
     loop each item, sorted by product id
         Sales->>DB: product stock plus qty, version plus 1
         Sales->>DB: insert VOID_RESTORE movement, reference VOID #id, note = reason
@@ -122,6 +122,37 @@ sequenceDiagram
 The code also refuses a void if a product on the sale no longer exists, but this is only a defensive check:
 `sale_items.product_id` is a foreign key and products with sales cannot be deleted. Two admins voiding
 the same sale at once: the sale's `version` lets only one succeed.
+
+## Return items (UC20)
+
+`SaleReturnController.submit` → `SaleReturnService.returnItems`, admin only, one transaction.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant Ctl as SaleReturnController
+    participant Ret as SaleReturnService
+    participant DB as Database
+
+    Admin->>Ctl: confirm dialog, POST /sales/id/return with version, reason, lines
+    Ctl->>Ret: returnItems(id, form, admin) - @PreAuthorize ADMIN
+    Ret->>DB: load sale with OPTIMISTIC_FORCE_INCREMENT lock
+    Ret->>Ret: check version, not voided, within return window, reason, quantities and no duplicate lines
+    Ret->>Ret: compute cumulative refund so total never exceeds sale.total
+    Ret->>DB: saveAndFlush sale_return + sale_return_items
+    loop each restocked item, sorted by product id
+        Ret->>DB: product stock plus qty, version plus 1
+        Ret->>DB: insert RETURN_RESTORE movement, reference RETURN #id, note = reason
+    end
+    Ret->>DB: insert SALE_RETURNED audit row, sale version plus 1
+    Ret-->>Ctl: saved return
+    Ctl-->>Admin: redirect to the sale with cash or card refund message
+```
+
+A return counts on the day of the return, not the sale. Damaged items are refunded without restoring stock
+or writing a movement. Two concurrent returns, or a return and a void, cannot both succeed because of
+`sales.version`.
 
 ## Adjust stock (UC13)
 
@@ -234,6 +265,11 @@ stateDiagram-v2
     [*] --> COMPLETED: checkout commits
     COMPLETED --> VOIDED: admin voids - stock restored
     VOIDED --> [*]
+    note right of COMPLETED
+        Partial or full returns do not
+        change the status; they are shown
+        as a separate badge.
+    end note
     note right of VOIDED
         Kept for history, excluded from
         dashboard revenue and counts.

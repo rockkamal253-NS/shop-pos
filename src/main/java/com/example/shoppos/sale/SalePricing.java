@@ -53,6 +53,19 @@ public final class SalePricing {
                 .divide(HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Cumulative refund for everything returned so far:
+     * sale.total * grossReturned / sale.subtotal, scale 2, HALF_UP (0.00 if subtotal is 0).
+     */
+    public static BigDecimal refundSoFar(BigDecimal total, BigDecimal subtotal, BigDecimal grossReturned) {
+        if (subtotal == null || subtotal.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal safeTotal = total == null ? BigDecimal.ZERO : total;
+        BigDecimal safeGross = grossReturned == null ? BigDecimal.ZERO : grossReturned;
+        return safeTotal.multiply(safeGross).divide(subtotal, 2, RoundingMode.HALF_UP);
+    }
+
     private static BigDecimal clamp(BigDecimal value) {
         BigDecimal v = value == null ? BigDecimal.ZERO : value;
         return v.max(BigDecimal.ZERO);

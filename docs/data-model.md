@@ -1,7 +1,7 @@
 # Data model
 
-Eight tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`). Hibernate only validates the schema
+Ten tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -12,10 +12,14 @@ erDiagram
     users |o--o{ sales : "voids (voided_by_id)"
     users ||--o{ stock_movements : "performs (user_id)"
     users ||--o{ day_closings : "closes (closed_by_id)"
+    users ||--o{ sale_returns : "processes (returned_by_id)"
     categories ||--o{ products : "groups"
     products ||--o{ sale_items : "sold as"
     products ||--o{ stock_movements : "changes stock of"
     sales ||--|{ sale_items : "contains"
+    sales ||--o{ sale_returns : "has returns"
+    sale_returns ||--|{ sale_return_items : "contains"
+    sale_items ||--o{ sale_return_items : "returned as"
 
     users {
         bigint id PK
@@ -78,10 +82,10 @@ erDiagram
     stock_movements {
         bigint id PK
         bigint product_id FK
-        varchar movement_type "RECEIVE CORRECTION DAMAGE SALE VOID_RESTORE"
+        varchar movement_type "RECEIVE CORRECTION DAMAGE SALE VOID_RESTORE RETURN_RESTORE"
         int quantity_delta "+ or -"
         int stock_after
-        varchar reference "SALE #id, VOID #id, MANUAL, INITIAL"
+        varchar reference "SALE #id, VOID #id, RETURN #id, MANUAL, INITIAL"
         bigint user_id FK
         varchar note
         timestamp created_at
@@ -113,6 +117,23 @@ erDiagram
         bigint closed_by_id FK
         timestamp closed_at
     }
+    sale_returns {
+        bigint id PK
+        bigint sale_id FK
+        timestamp created_at
+        bigint returned_by_id FK
+        varchar reason "max 255"
+        numeric gross_amount "12,2"
+        numeric refund_amount "12,2, 0 <= refund <= gross"
+    }
+    sale_return_items {
+        bigint id PK
+        bigint return_id FK
+        bigint sale_item_id FK
+        int quantity "> 0"
+        boolean restocked
+        numeric line_total "12,2"
+    }
 ```
 
 ## Design decisions
@@ -130,7 +151,8 @@ erDiagram
   deleted (deactivate it instead); a category with products cannot be deleted; sales are voided, not removed.
 - **Database checks back up the code:** non-negative prices and stock, `quantity > 0`, `unit_cost >= 0`,
   and fixed value lists for role, discount type, payment method, sale status and movement type.
-- **Day closings are saved snapshots.** One closing per calendar day (`business_date`), never edited or deleted once saved; cash and card refunds count on the day of the void.
+- **Day closings are saved snapshots.** One closing per calendar day (`business_date`), never edited or deleted once saved; cash and card refunds count on the day of the void or return.
+- **Returns.** A return counts on its own day (not the sale's day), refunds never add up to more than the sale total (cumulative rounding formula), and returns are never edited or deleted.
 
 ## Indexes
 
@@ -142,6 +164,9 @@ erDiagram
 | `idx_items_sale (sale_id)` | Loading a sale's lines |
 | `idx_items_product (product_id, sale_id)` | "Has this product been sold?" before delete, top products |
 | `idx_movements_product (product_id, created_at)` | Stock history of one product |
+| `idx_returns_sale (sale_id)` | Loading returns for a sale |
+| `idx_returns_created (created_at)` | Returns date filter for reports and day closing |
+| `idx_return_items_sale_item (sale_item_id)` | Returned quantities per sale line |
 | `idx_audit_occurred (occurred_at)` | Audit log by time, 90-day login purge |
 | `idx_audit_actor (actor_username, occurred_at)` | Audit log filtered by actor |
 | `idx_audit_action (action, occurred_at)` | Audit log filtered by action |
@@ -163,18 +188,20 @@ flowchart LR
     damage["DAMAGE<br/>broken or expired<br/>-qty, admin"]
     sale["SALE<br/>checkout<br/>-qty, cashier or admin"]
     voidr["VOID_RESTORE<br/>sale voided<br/>+qty, admin"]
+    retr["RETURN_RESTORE<br/>item returned to stock<br/>+qty, admin"]
 
     receive --> stock
     initial --> stock
     corrUp --> stock
     voidr --> stock
+    retr --> stock
     stock --> corrDown
     stock --> damage
     stock --> sale
 ```
 
 - Manual adjustments (`InventoryService.adjust`) need a quantity of 1 to 999,999 and a reason (up to 255
-  characters), and are refused if they would make stock negative. `SALE` and `VOID_RESTORE` cannot be
+  characters), and are refused if they would make stock negative. `SALE`, `VOID_RESTORE` and `RETURN_RESTORE` cannot be
   entered by hand.
 - Editing a product never changes its stock; the edit form only displays it. Stock changes go through the
   Stock page so the ledger stays complete.

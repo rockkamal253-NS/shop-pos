@@ -37,7 +37,8 @@ flowchart LR
         uc17(["UC17 Manage users"])
         uc18(["UC18 Profit report"])
         uc19(["UC19 Close the day"])
-        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19
+        uc20(["UC20 Return items"])
+        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19 ~~~ uc20
     end
 
     cashier --- reg
@@ -72,10 +73,11 @@ discount (cashiers are capped at 20% by default; the dev profile raises the cap 
 | UC13 | Adjust stock | `GET/POST /inventory/adjust` | Receive goods, correct a count up or down, or write off damage | Quantity 1-999,999; reason required; cannot go below zero; writes a RECEIVE, CORRECTION or DAMAGE movement with reference `MANUAL` and the reason as the note |
 | UC14 | View stock history | `GET /inventory/movements?productId=` | Every movement for one product, newest first, 25 per page | Shows who, when, change, stock after, reference and note |
 | UC15 | Browse sales | `GET /sales`, `GET /sales/{id}` | Filter by date range and cashier, 20 per page, open a sale's details | Dates are whole days in the shop time zone; voided sales are shown and marked; the cashier filter lists cashier accounts only, so sales rung up by an admin cannot be filtered by person |
-| UC16 | Void a sale | `POST /sales/{id}/void` | Admin types a reason and confirms; the sale is marked `VOIDED`, the reason is stored and every item's stock is restored | Admin only (URL rule and `@PreAuthorize`); a sale can be voided once; reason required, at most 255 characters, no time limit |
+| UC16 | Void a sale | `POST /sales/{id}/void` | Admin types a reason and confirms; the sale is marked `VOIDED`, the reason is stored and every item's stock is restored | Admin only (URL rule and `@PreAuthorize`); a sale can be voided once; refused if the sale has returned items; reason required, at most 255 characters, no time limit |
 | UC17 | Manage users | `GET/POST /admin/users`, `POST /admin/users/{id}/password`, `/admin/users/{id}/enabled` | Create a cashier or admin, reset a password, enable or disable | Username 3-50 characters `a-z 0-9 . _ -`; password policy; an admin cannot reset or disable their own account here; at least one enabled admin must remain; resetting or disabling signs the user out everywhere; every action is written to the log as `Admin action: ...` and to the `audit_log` table |
-| UC18 | Profit report | `GET /admin/reports/profit?from=&to=` | Sales count, revenue, discounts, cost of goods, gross profit, margin, and top 50 products by profit for a date range | Only `COMPLETED` sales count; lines with `unit_cost = NULL` are excluded from cost and flagged with a warning; product rows are before sale-level discounts |
-| UC19 | Close the day | `GET/POST /admin/reports/closing?date=` | Live cash/card sales and refunds for a day, per-cashier breakdown, void list, and a form to enter starting cash and counted cash to save a permanent closing | Admin only; one closing per calendar day (never edited or deleted); future dates refused; refunds count on the day of the void; warns if sales or voids occur after closing |
+| UC18 | Profit report | `GET /admin/reports/profit?from=&to=` | Sales count, revenue, refunds, discounts, cost of goods, gross profit, margin, and top 50 products by profit for a date range | Only `COMPLETED` sales count; returns in the period reduce revenue, discounts, restocked cost and product rows; margin is omitted when revenue is zero or negative; lines with `unit_cost = NULL` are excluded from cost and flagged with a warning; product rows are before sale-level discounts |
+| UC19 | Close the day | `GET/POST /admin/reports/closing?date=` | Live cash/card sales and refunds for a day, per-cashier breakdown (before voids and returns), void list, return list, and a form to enter starting cash and counted cash to save a permanent closing | Admin only; one closing per calendar day (never edited or deleted); future dates refused; refunds count on the day of the void or return; warns if sales, voids or returns occur after closing |
+| UC20 | Return items | `GET/POST /sales/{id}/return` | Admin returns some or all units of a completed sale, choosing per line whether each returns to stock, with a required reason | Admin only (URL rule and `@PreAuthorize`); within `app.return-window-days` (default 14); cumulative refund formula shares discounts without cent drift; stale sale version refused; recorded in `audit_log` as `SALE_RETURNED` |
 
 ## Password policy (UC8, UC17)
 
@@ -89,5 +91,5 @@ Existing passwords are not re-checked when the policy changes.
 
 ## Not supported yet
 
-Returns and partial refunds (only whole-sale voids), tax/VAT, separate closings per cashier or shift,
+Tax/VAT, separate closings per cashier or shift,
 offline selling when the server is unreachable, and more than one app instance.

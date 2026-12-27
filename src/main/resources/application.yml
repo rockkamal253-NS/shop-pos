@@ -12,6 +12,8 @@ app:
   shop-name: Corner Store
   timezone: Africa/Cairo
   max-cashier-discount-percent: 20
+  # Calendar days after a sale during which items can be returned (0 = same day only).
+  return-window-days: 14
   security:
     max-login-attempts: 5
     lock-minutes: 10
