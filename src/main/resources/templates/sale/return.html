@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(${'Return items — Sale #' + sale.id}, ~{::#page-content})}">
+<head><title>Return items</title></head>
+<body>
+<div id="page-content" class="mx-auto max-w-4xl">
+
+    <div class="mb-4">
+        <a th:href="@{/sales/{id}(id=${sale.id})}" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
+            <svg th:replace="~{fragments/icons :: arrow-left('h-4 w-4')}"></svg>
+            Back to sale #<span th:text="${sale.id}">1</span>
+        </a>
+    </div>
+
+    <div class="card mb-4 flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900" th:text="'Return items from Sale #' + ${sale.id}">Return items</h2>
+            <p class="text-xs text-slate-400"
+               th:text="${@fmt.dateTime(sale.createdAt)} + ' &middot; Payment: ' + (${sale.paymentMethod.name() == 'CASH'} ? 'Cash' : 'Card') + ' &middot; Total: ' + ${@fmt.money(sale.total)}">
+                details
+            </p>
+        </div>
+        <span class="badge badge-neutral" th:text="'Return window: ' + ${returnWindowDays} + ' days'">Return window</span>
+    </div>
+
+    <div th:if="${blockedReason != null}"
+         class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="text-sm font-medium" th:text="${blockedReason}">Cannot return items.</p>
+    </div>
+
+    <div th:if="${errorMessage != null}"
+         class="card mb-4 flex items-start gap-2.5 border-danger-500/40 bg-danger-50 p-4 text-danger-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="text-sm font-medium" th:text="${errorMessage}">Error</p>
+    </div>
+
+    <form th:if="${blockedReason == null}"
+          th:action="@{/sales/{id}/return(id=${sale.id})}"
+          method="post"
+          th:object="${form}"
+          class="card overflow-hidden"
+          th:data-confirm="${'Save this return for sale #' + sale.id + '?'}"
+          data-confirm-title="Save return">
+        <input type="hidden" th:field="*{version}">
+
+        <div class="card-header">
+            <h3 class="text-sm font-semibold text-slate-800">Select items to return</h3>
+            <p class="text-xs text-slate-500">Refunds use the price paid after the sale&rsquo;s discount.</p>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data">
+                <thead>
+                <tr>
+                    <th class="th">Product</th>
+                    <th class="th num">Unit price</th>
+                    <th class="th num">Sold</th>
+                    <th class="th num">Returned</th>
+                    <th class="th num">Left</th>
+                    <th class="th num">Return qty</th>
+                    <th class="th">Back to stock</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr class="row-hover" th:each="item, stat : ${sale.items}"
+                    th:with="returned=${sale.returnedQuantity(item)}, left=${sale.remainingQuantity(item)}">
+                    <td class="td">
+                        <input type="hidden" th:field="*{lines[__${stat.index}__].saleItemId}">
+                        <span class="block font-medium text-slate-800" th:text="${item.productName}">Product</span>
+                        <span class="block text-xs text-slate-400" th:text="'SKU: ' + ${item.productSku}">SKU</span>
+                    </td>
+                    <td class="td num tabular-nums" th:text="${@fmt.money(item.unitPrice)}">0.00</td>
+                    <td class="td num tabular-nums" th:text="${item.quantity}">0</td>
+                    <td class="td num tabular-nums" th:text="${returned}">0</td>
+                    <td class="td num tabular-nums font-medium" th:text="${left}">0</td>
+                    <td class="td num">
+                        <input th:if="${left > 0}"
+                               type="number"
+                               min="0"
+                               th:max="${left}"
+                               step="1"
+                               class="input h-9 w-20 text-right tabular-nums"
+                               th:field="*{lines[__${stat.index}__].quantity}"
+                               th:aria-label="${'Return quantity for ' + item.productName}">
+                        <span th:if="${left == 0}" class="text-xs text-slate-400">&mdash;</span>
+                    </td>
+                    <td class="td">
+                        <label th:if="${left > 0}" class="inline-flex items-center gap-2 text-xs text-slate-700">
+                            <input type="checkbox"
+                                   th:field="*{lines[__${stat.index}__].restock}"
+                                   class="rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                            <span>Back to stock</span>
+                        </label>
+                        <span th:if="${left == 0}" class="text-xs text-slate-400">&mdash;</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="border-t border-slate-200 p-5">
+            <label class="label" for="reason">Reason</label>
+            <input id="reason" type="text" maxlength="255" required class="input h-10 w-full"
+                   th:field="*{reason}"
+                   placeholder="Why are these items being returned?">
+            <div class="mt-4 flex items-center justify-end gap-2">
+                <a th:href="@{/sales/{id}(id=${sale.id})}" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save return</button>
+            </div>
+        </div>
+    </form>
+
+</div>
+</body>
+</html>

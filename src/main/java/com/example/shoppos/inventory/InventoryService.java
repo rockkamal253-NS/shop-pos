@@ -43,7 +43,7 @@ public class InventoryService {
             case DAMAGE -> -form.getQuantity();
             case CORRECTION -> form.getDirection() == StockAdjustForm.Direction.INCREASE
                     ? form.getQuantity() : -form.getQuantity();
-            case SALE, VOID_RESTORE -> throw new BusinessRuleException(
+            case SALE, VOID_RESTORE, RETURN_RESTORE -> throw new BusinessRuleException(
                     "This adjustment type is reserved for sales.");
         };
 

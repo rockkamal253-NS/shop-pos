@@ -33,7 +33,7 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 9. GitHub settings (once): protect `main` (pull request required, status check `verify` required, no force pushes) and keep CodeQL on.
 10. Admin lockout: admins are never locked out. After 5 failures they are throttled instead: the wait starts at 5 s and doubles after each further failure (up to 5 minutes), and the count resets 10 minutes after the 5th failure. During an attack an admin can still sign in from a browser they used before (known browsers have a separate counter via the `SHOPPOS_DEVICE_<userId>` cookie); a new browser may have to wait up to 5 minutes per attempt. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
 11. Password policy: cashiers need 8+ characters and admins need 12+ (max 72 bytes); passwords equal to or containing the username, common passwords, repeated characters, and simple sequences are rejected when setting or changing a password (existing stored passwords are not re-checked).
-12. Audit log: logins, user admin actions, password changes, sale voids, and product/stock changes are recorded in `audit_log` (append-only from the app; no client IP or secrets; `LOGIN_SUCCESS`, `LOGIN_FAILED` and `LOGIN_LIMIT_REACHED` rows are purged after 90 days).
+12. Audit log: logins, user admin actions, password changes, sale voids, sale returns, and product/stock changes are recorded in `audit_log` (append-only from the app; no client IP or secrets; `LOGIN_SUCCESS`, `LOGIN_FAILED` and `LOGIN_LIMIT_REACHED` rows are purged after 90 days).
 13. Health check: monitors can call `GET /actuator/health` (no login; returns only `{"status":"UP"}` or 503 `{"status":"DOWN"}`); the reverse proxy may keep it internal-only.
 
 ## Project structure
@@ -49,7 +49,7 @@ src/main/java/com/example/shoppos/  (package by feature)
   report/    Profit report + end-of-day closing (admin)
   audit/     audit_log recording (logins, user admin, voids, product/stock changes) + nightly login purge
 src/main/resources/
-  db/migration/V1..V6        Flyway schema (portable H2/PostgreSQL SQL); next change is V7
+  db/migration/V1..V7        Flyway schema (portable H2/PostgreSQL SQL); next change is V8
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)

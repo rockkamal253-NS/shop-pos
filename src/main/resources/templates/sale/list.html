@@ -60,6 +60,8 @@
                 <td class="td">
                     <span th:if="${s.isVoided()}" class="badge badge-danger">Voided</span>
                     <span th:unless="${s.isVoided()}" class="badge badge-success">Completed</span>
+                    <span th:if="${s.hasReturns() and s.isFullyReturned()}" class="badge badge-danger ml-1">Returned</span>
+                    <span th:if="${s.hasReturns() and !s.isFullyReturned()}" class="badge badge-warning ml-1">Partly returned</span>
                 </td>
                 <td class="td">
                     <div class="flex items-center justify-end gap-1">

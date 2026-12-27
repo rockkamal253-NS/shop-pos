@@ -158,6 +158,11 @@ public class SaleService {
         if (sale.isVoided()) {
             throw new BusinessRuleException("This sale is already voided.");
         }
+        Hibernate.initialize(sale.getReturns());
+        if (sale.hasReturns()) {
+            throw new BusinessRuleException(
+                    "This sale has returned items, so it cannot be voided. Return the remaining items instead.");
+        }
         List<Long> productIds = sale.getItems().stream()
                 .map(SaleItem::getProductId)
                 .distinct()
@@ -195,13 +200,20 @@ public class SaleService {
 
     @Transactional(readOnly = true)
     public Sale get(Long id) {
-        return sales.findWithDetailsById(id).orElseThrow(() -> new NotFoundException("Sale not found."));
+        Sale sale = sales.findWithDetailsById(id).orElseThrow(() -> new NotFoundException("Sale not found."));
+        Hibernate.initialize(sale.getReturns());
+        sale.getReturns().forEach(r -> Hibernate.initialize(r.getItems()));
+        return sale;
     }
 
     @Transactional(readOnly = true)
     public Page<Sale> search(LocalDateTime from, LocalDateTime to, Long cashierId, int page) {
         Page<Sale> result = sales.search(from, to, cashierId, PageRequest.of(Math.max(0, page), 20, Sort.by(Sort.Direction.DESC, "createdAt")));
-        result.forEach(sale -> Hibernate.initialize(sale.getItems()));
+        result.forEach(sale -> {
+            Hibernate.initialize(sale.getItems());
+            Hibernate.initialize(sale.getReturns());
+            sale.getReturns().forEach(r -> Hibernate.initialize(r.getItems()));
+        });
         return result;
     }
 }

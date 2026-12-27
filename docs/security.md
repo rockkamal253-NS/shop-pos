@@ -27,7 +27,7 @@ flowchart TD
 | Register `/pos/**` | yes | yes |
 | Product list `GET /products` | yes, with cost prices | read-only, cost prices hidden |
 | Receipt `/sales/{id}/receipt` | any sale | **own sales only**; another cashier's receipt returns 404, so ids cannot be probed |
-| Products, categories, inventory, sales list, void, users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`) | yes | no (403) |
+| Products, categories, inventory, sales list, void, returns (`/sales/{id}/return`), users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`) | yes | no (403) |
 | Own account `/account/**` | yes | yes |
 
 Defence in depth: `SaleService.voidSale` also carries `@PreAuthorize("hasRole('ADMIN')")`, so the void stays
@@ -137,6 +137,7 @@ inserts rows; the one exception is the nightly purge of old login rows.
 | `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
 | `PASSWORD_CHANGED` (own password) | `AccountService` |
 | `SALE_VOIDED` (total, item count and reason) | `SaleService.voidSale` |
+| `SALE_RETURNED` (refund, payment, units, restocked and reason) | `SaleReturnService.returnItems` |
 | `PRODUCT_CREATED`, `PRODUCT_UPDATED` (old -> new value of each changed field), `PRODUCT_DELETED` | `ProductService` |
 | `STOCK_ADJUSTED` (type, delta, new stock, note) | `InventoryService.adjust` |
 

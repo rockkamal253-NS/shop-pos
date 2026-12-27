@@ -57,7 +57,7 @@
                         </span>
                     </div>
                     <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cashRefunds)}">0.00</p>
-                    <p class="mt-1 text-xs text-slate-400">Cash sales voided on this day</p>
+                    <p class="mt-1 text-xs text-slate-400">Voids and returns on this day, cash</p>
                 </div>
                 <div class="card p-5">
                     <div class="flex items-center justify-between">
@@ -87,7 +87,7 @@
                         </span>
                     </div>
                     <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(summary.cardRefunds)}">0.00</p>
-                    <p class="mt-1 text-xs text-slate-400">Card sales voided on this day</p>
+                    <p class="mt-1 text-xs text-slate-400">Voids and returns on this day, card</p>
                 </div>
                 <div class="card p-5">
                     <div class="flex items-center justify-between">
@@ -236,7 +236,7 @@
         <section class="mt-6">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="text-sm font-semibold text-slate-800">By cashier (before voids)</h2>
+                    <h2 class="text-sm font-semibold text-slate-800">By cashier (before voids and returns)</h2>
                 </div>
                 <div class="table-wrap" th:if="${!summary.cashiers.isEmpty()}">
                     <table class="data">
@@ -301,6 +301,45 @@
                 </div>
                 <p class="px-4 py-6 text-center text-sm text-slate-500" th:if="${summary.voids.isEmpty()}">
                     No voids recorded on this day.
+                </p>
+            </div>
+        </section>
+
+        <!-- Returns on this day -->
+        <section class="mt-6">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="text-sm font-semibold text-slate-800">Returns on this day</h2>
+                </div>
+                <div class="table-wrap" th:if="${!summary.returns.isEmpty()}">
+                    <table class="data">
+                        <thead>
+                        <tr>
+                            <th class="th">Sale #</th>
+                            <th class="th">Return time</th>
+                            <th class="th">Method</th>
+                            <th class="th num">Refund</th>
+                            <th class="th">Returned by</th>
+                            <th class="th">Reason</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="row-hover" th:each="r : ${summary.returns}">
+                            <td class="td font-medium">
+                                <a th:href="@{/sales/{id}(id=${r.sale.id})}" class="text-primary-600 hover:underline"
+                                   th:text="'#' + ${r.sale.id}">#1</a>
+                            </td>
+                            <td class="td text-slate-600" th:text="${@fmt.dateTime(r.createdAt)}">Date</td>
+                            <td class="td" th:text="${r.sale.paymentMethod}">CASH</td>
+                            <td class="td num tabular-nums" th:text="${@fmt.money(r.refundAmount)}">0.00</td>
+                            <td class="td" th:text="${r.returnedBy != null} ? ${r.returnedBy.displayName} : '—'">Admin</td>
+                            <td class="td" th:text="${r.reason}">—</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-4 py-6 text-center text-sm text-slate-500" th:if="${summary.returns.isEmpty()}">
+                    No returns recorded on this day.
                 </p>
             </div>
         </section>

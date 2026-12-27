@@ -62,7 +62,17 @@
                     </span>
                 </div>
                 <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(report.revenue)}">0.00</p>
-                <p class="mt-1 text-xs text-slate-400">Customer paid total, after discounts</p>
+                <p class="mt-1 text-xs text-slate-400">After discounts and returns</p>
+            </div>
+            <div class="card p-5">
+                <div class="flex items-center justify-between">
+                    <p class="text-sm text-slate-500">Refunds</p>
+                    <span class="flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+                        <svg th:replace="~{fragments/icons :: refresh('h-5 w-5')}"></svg>
+                    </span>
+                </div>
+                <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(report.refunds)}">0.00</p>
+                <p class="mt-1 text-xs text-slate-400">Returned items in range</p>
             </div>
             <div class="card p-5">
                 <div class="flex items-center justify-between">
@@ -82,7 +92,7 @@
                     </span>
                 </div>
                 <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(report.costOfGoods)}">0.00</p>
-                <p class="mt-1 text-xs text-slate-400">Sum of known sale-time costs</p>
+                <p class="mt-1 text-xs text-slate-400">Known costs, minus items put back in stock</p>
             </div>
             <div class="card p-5">
                 <div class="flex items-center justify-between">
@@ -118,7 +128,7 @@
                         <thead>
                         <tr>
                             <th class="th">Product</th>
-                            <th class="th num">Quantity sold</th>
+                            <th class="th num">Quantity sold (net)</th>
                             <th class="th num">Sales</th>
                             <th class="th num">Cost</th>
                             <th class="th num">Profit</th>

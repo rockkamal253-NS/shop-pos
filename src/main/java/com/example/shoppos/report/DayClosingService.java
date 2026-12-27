@@ -4,6 +4,8 @@ import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.sale.PaymentMethod;
 import com.example.shoppos.sale.Sale;
 import com.example.shoppos.sale.SaleRepository;
+import com.example.shoppos.sale.SaleReturn;
+import com.example.shoppos.sale.SaleReturnRepository;
 import com.example.shoppos.user.User;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,11 +25,16 @@ public class DayClosingService {
     private static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     private final SaleRepository sales;
+    private final SaleReturnRepository saleReturns;
     private final DayClosingRepository dayClosings;
     private final Clock clock;
 
-    public DayClosingService(SaleRepository sales, DayClosingRepository dayClosings, Clock clock) {
+    public DayClosingService(SaleRepository sales,
+                             SaleReturnRepository saleReturns,
+                             DayClosingRepository dayClosings,
+                             Clock clock) {
         this.sales = sales;
+        this.saleReturns = saleReturns;
         this.dayClosings = dayClosings;
         this.clock = clock;
     }
@@ -49,6 +56,7 @@ public class DayClosingService {
                     ZERO_MONEY,
                     List.of(),
                     List.of(),
+                    List.of(),
                     null,
                     false
             );
@@ -67,6 +75,7 @@ public class DayClosingService {
                 ))
                 .toList();
         List<Sale> voids = sales.findVoidedBetween(start, end);
+        List<SaleReturn> returns = saleReturns.findBetween(start, end);
         DayClosing closing = dayClosings.findByBusinessDate(effectiveDate).orElse(null);
 
         boolean changedAfterClosing = closing != null && hasChangedAfterClosing(closing, live);
@@ -82,6 +91,7 @@ public class DayClosingService {
                 live.cardRefunds(),
                 cashiers,
                 voids,
+                returns,
                 closing,
                 changedAfterClosing
         );
@@ -156,11 +166,21 @@ public class DayClosingService {
         for (SaleRepository.PaymentMethodSummary row : sales.summarizeVoidsByPaymentMethodBetween(start, end)) {
             voidCount += row.getSaleCount();
             if (row.getPaymentMethod() == PaymentMethod.CASH) {
-                cashRefunds = money(row.getTotal());
+                cashRefunds = cashRefunds.add(money(row.getTotal()));
             } else if (row.getPaymentMethod() == PaymentMethod.CARD) {
-                cardRefunds = money(row.getTotal());
+                cardRefunds = cardRefunds.add(money(row.getTotal()));
             }
         }
+        for (SaleReturnRepository.PaymentMethodRefundSummary row :
+                saleReturns.summarizeByPaymentMethodBetween(start, end)) {
+            if (row.getPaymentMethod() == PaymentMethod.CASH) {
+                cashRefunds = cashRefunds.add(money(row.getTotal()));
+            } else if (row.getPaymentMethod() == PaymentMethod.CARD) {
+                cardRefunds = cardRefunds.add(money(row.getTotal()));
+            }
+        }
+        cashRefunds = cashRefunds.setScale(2, RoundingMode.HALF_UP);
+        cardRefunds = cardRefunds.setScale(2, RoundingMode.HALF_UP);
 
         return new LiveFigures(saleCount, voidCount, cashSales, cashRefunds, cardSales, cardRefunds);
     }
@@ -199,6 +219,7 @@ public class DayClosingService {
             BigDecimal cardRefunds,
             List<CashierRow> cashiers,
             List<Sale> voids,
+            List<SaleReturn> returns,
             DayClosing closing,
             boolean changedAfterClosing
     ) {

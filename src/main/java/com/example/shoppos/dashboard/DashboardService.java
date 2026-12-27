@@ -36,7 +36,8 @@ public class DashboardService {
         var tomorrow = today.plusDays(1).atStartOfDay();
         var weekStart = today.with(DayOfWeek.MONDAY).atStartOfDay(); // ISO week starts Monday
 
-        BigDecimal todayRevenue = sales.revenueBetween(todayStart, tomorrow);
+        BigDecimal todayRevenue = sales.revenueBetween(todayStart, tomorrow)
+                .subtract(sales.refundsBetween(todayStart, tomorrow));
         long todayTransactions = sales.countCompletedBetween(todayStart, tomorrow);
         List<SaleItemRepository.TopProduct> topProducts =
                 saleItems.findTopProducts(weekStart, PageRequest.of(0, 5));

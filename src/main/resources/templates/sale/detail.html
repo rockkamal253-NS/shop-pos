@@ -25,13 +25,19 @@
             </div>
             <span th:if="${sale.isVoided()}" class="badge badge-danger">Voided</span>
             <span th:unless="${sale.isVoided()}" class="badge badge-success">Completed</span>
+            <span th:if="${sale.hasReturns() and sale.isFullyReturned()}" class="badge badge-danger">Returned</span>
+            <span th:if="${sale.hasReturns() and !sale.isFullyReturned()}" class="badge badge-warning">Partly returned</span>
         </div>
         <div class="flex items-center gap-2">
             <a th:href="@{/sales/{id}/receipt(id=${sale.id})}" target="_blank" class="btn btn-secondary">
                 <svg th:replace="~{fragments/icons :: printer('h-4 w-4')}"></svg>
                 Receipt
             </a>
-            <form th:unless="${sale.isVoided()}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
+            <a th:if="${!sale.isVoided() and !sale.isFullyReturned()}"
+               th:href="@{/sales/{id}/return(id=${sale.id})}" class="btn btn-secondary">
+                Return items
+            </a>
+            <form th:unless="${sale.isVoided() or sale.hasReturns()}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
                   class="flex items-center gap-2"
                   th:data-confirm="${'Void sale #' + sale.id + '? Stock will be restored for all items.'}"
                   data-confirm-title="Void sale">
@@ -115,8 +121,45 @@
                     <dt class="text-slate-500">Change due</dt>
                     <dd class="tabular-nums text-slate-800" th:text="${@fmt.money(sale.changeDue)}">0.00</dd>
                 </div>
+                <div class="flex justify-between" th:if="${sale.hasReturns()}">
+                    <dt class="text-slate-500">Refunded</dt>
+                    <dd class="tabular-nums text-danger-600" th:text="'-' + ${@fmt.money(sale.refundedTotal)}">0.00</dd>
+                </div>
+                <div class="flex justify-between border-t border-slate-200 pt-2.5" th:if="${sale.hasReturns()}">
+                    <dt class="font-medium text-slate-700">Net paid</dt>
+                    <dd class="text-base font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(sale.netPaid)}">0.00</dd>
+                </div>
             </dl>
         </aside>
+    </div>
+
+    <!-- Returns -->
+    <div class="card mt-4 overflow-hidden" th:if="${sale.hasReturns()}">
+        <div class="card-header">
+            <h3 class="text-sm font-semibold text-slate-800">Returns</h3>
+            <span class="badge badge-neutral tabular-nums" th:text="${sale.returns.size()} + ' returns'">0 returns</span>
+        </div>
+        <div class="divide-y divide-slate-200">
+            <div class="p-4" th:each="ret : ${sale.returns}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-sm font-medium text-slate-800"
+                           th:text="'Return #' + ${ret.id} + ' &middot; ' + ${@fmt.dateTime(ret.createdAt)}">Return #1</p>
+                        <p class="text-xs text-slate-500"
+                           th:text="'By: ' + ${ret.returnedBy.displayName} + ' &middot; Reason: ' + ${ret.reason}">Details</p>
+                    </div>
+                    <span class="text-sm font-semibold tabular-nums text-danger-600"
+                          th:text="'-' + ${@fmt.money(ret.refundAmount)}">0.00</span>
+                </div>
+                <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                    <li th:each="ri : ${ret.items}" class="flex flex-wrap items-center gap-2">
+                        <span class="tabular-nums font-medium" th:text="${ri.quantity} + ' x ' + ${ri.saleItem.productName}">1 x Item</span>
+                        <span th:if="${ri.restocked}" class="badge badge-success">back to stock</span>
+                        <span th:unless="${ri.restocked}" class="badge badge-neutral">not restocked</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
 </body>
