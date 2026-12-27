@@ -10,7 +10,7 @@
             of <span class="tabular-nums" th:text="${page.totalElements}">0</span>
         </p>
         <div class="flex items-center gap-1.5">
-            <a th:href="@{${baseUrl}(page=${page.number})}"
+            <a th:href="@{${baseUrl}(page=${page.first ? 0 : page.number - 1})}"
                th:classappend="${page.first} ? 'pointer-events-none opacity-40'"
                class="btn btn-secondary btn-sm">
                 <svg th:replace="~{fragments/icons :: chevron-left('h-4 w-4')}"></svg>
@@ -18,7 +18,7 @@
             </a>
             <span class="px-2 text-xs text-slate-500 tabular-nums"
                   th:text="${page.number + 1} + ' / ' + ${page.totalPages}">1 / 5</span>
-            <a th:href="@{${baseUrl}(page=${page.number + 2})}"
+            <a th:href="@{${baseUrl}(page=${page.last ? page.number : page.number + 1})}"
                th:classappend="${page.last} ? 'pointer-events-none opacity-40'"
                class="btn btn-secondary btn-sm">
                 Next

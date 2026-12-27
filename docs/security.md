@@ -27,7 +27,7 @@ flowchart TD
 | Register `/pos/**` | yes | yes |
 | Product list `GET /products` | yes, with cost prices | read-only, cost prices hidden |
 | Receipt `/sales/{id}/receipt` | any sale | **own sales only**; another cashier's receipt returns 404, so ids cannot be probed |
-| Products, categories, inventory, sales list, void, returns (`/sales/{id}/return`), users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`) | yes | no (403) |
+| Products, categories, inventory, sales list, void, returns (`/sales/{id}/return`), users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`), audit log (`/admin/audit`) | yes | no (403) |
 | Own account `/account/**` | yes | yes |
 
 Defence in depth: `SaleService.voidSale` also carries `@PreAuthorize("hasRole('ADMIN')")`, so the void stays
@@ -156,7 +156,7 @@ inserts rows; the one exception is the nightly purge of old login rows.
 - Decimal number inputs over 40 characters or with an extreme exponent are refused by `SafeDecimalConverter`
   before parsing or any calculation (registered as both a Spring `Converter` and a custom `PropertyEditor` via
   `@InitBinder` so Spring never falls back to `CustomNumberEditor`).
-- There is no screen for the audit log yet; read it with SQL.
+- Admins can browse the audit log at `GET /admin/audit` (read only, filtered by date, username and action).
 
 ## Startup guards
 

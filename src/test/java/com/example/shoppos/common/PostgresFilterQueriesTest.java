@@ -1,5 +1,8 @@
 package com.example.shoppos.common;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditEntry;
+import com.example.shoppos.audit.AuditRepository;
 import com.example.shoppos.inventory.MovementType;
 import com.example.shoppos.inventory.StockMovement;
 import com.example.shoppos.inventory.StockMovementRepository;
@@ -30,6 +33,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -39,6 +43,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -86,6 +91,9 @@ class PostgresFilterQueriesTest {
 
     @Autowired
     private SaleReturnRepository saleReturnRepository;
+
+    @Autowired
+    private AuditRepository auditRepository;
 
     @Autowired
     private jakarta.persistence.EntityManager entityManager;
@@ -853,5 +861,55 @@ class PostgresFilterQueriesTest {
                 new BigDecimal("10.00"), new BigDecimal("12.00"));
         assertThatThrownBy(() -> saleReturnRepository.saveAndFlush(invalid))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // --- AuditRepository.search (TASK-28) ---
+
+    @Test
+    void auditSearch_handlesNullFiltersEachFilterAndAllTogetherWithSortAndPaging() {
+        auditRepository.deleteAll();
+        LocalDateTime t1 = LocalDateTime.of(2026, 12, 20, 10, 0);
+        LocalDateTime t2 = LocalDateTime.of(2026, 12, 21, 10, 0);
+        LocalDateTime t3 = LocalDateTime.of(2026, 12, 22, 10, 0);
+
+        AuditEntry e1 = auditRepository.saveAndFlush(new AuditEntry(
+                t1, "aud_pg_1", null, AuditAction.LOGIN_SUCCESS, null, null, null, "d1"));
+        AuditEntry e2 = auditRepository.saveAndFlush(new AuditEntry(
+                t2, "aud_pg_2", null, AuditAction.SALE_VOIDED, "SALE", 10L, "Sale #10", "d2"));
+        AuditEntry e3 = auditRepository.saveAndFlush(new AuditEntry(
+                t2, "aud_pg_1", null, AuditAction.SALE_VOIDED, "SALE", 11L, "Sale #11", "d3"));
+        AuditEntry e4 = auditRepository.saveAndFlush(new AuditEntry(
+                t3, "aud_pg_1", null, AuditAction.PRODUCT_UPDATED, "PRODUCT", 5L, "Milk", "d4"));
+
+        Sort sort = Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id"));
+        var allActions = EnumSet.allOf(AuditAction.class);
+
+        // Every optional value null, page size smaller than result
+        Page<AuditEntry> allPage0 = auditRepository.search(null, null, null, allActions, PageRequest.of(0, 2, sort));
+        assertThat(allPage0.getTotalElements()).isEqualTo(4);
+        assertThat(allPage0.getContent()).extracting(AuditEntry::getId).containsExactly(e4.getId(), e3.getId());
+
+        Page<AuditEntry> allPage1 = auditRepository.search(null, null, null, allActions, PageRequest.of(1, 2, sort));
+        assertThat(allPage1.getContent()).extracting(AuditEntry::getId).containsExactly(e2.getId(), e1.getId());
+
+        // Only from
+        assertThat(auditRepository.search(t2, null, null, allActions, PageRequest.of(0, 10, sort)).getContent())
+                .extracting(AuditEntry::getId).containsExactly(e4.getId(), e3.getId(), e2.getId());
+
+        // Only to (exclusive)
+        assertThat(auditRepository.search(null, t3, null, allActions, PageRequest.of(0, 10, sort)).getContent())
+                .extracting(AuditEntry::getId).containsExactly(e3.getId(), e2.getId(), e1.getId());
+
+        // Only username (case-insensitive)
+        assertThat(auditRepository.search(null, null, "AUD_PG_2", allActions, PageRequest.of(0, 10, sort)).getContent())
+                .extracting(AuditEntry::getId).containsExactly(e2.getId());
+
+        // Only action
+        assertThat(auditRepository.search(null, null, null, EnumSet.of(AuditAction.PRODUCT_UPDATED), PageRequest.of(0, 10, sort)).getContent())
+                .extracting(AuditEntry::getId).containsExactly(e4.getId());
+
+        // All filters together
+        assertThat(auditRepository.search(t2, t3, "aud_pg_1", EnumSet.of(AuditAction.SALE_VOIDED), PageRequest.of(0, 10, sort)).getContent())
+                .extracting(AuditEntry::getId).containsExactly(e3.getId());
     }
 }

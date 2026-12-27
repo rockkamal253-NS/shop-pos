@@ -15,5 +15,5 @@ same pull request as the code they describe.
 ## Keeping these accurate
 
 A change that alters a flow, a rule, a table or a URL updates the matching diagram in the same PR.
-These documents describe `main` after the review fixes (PR #36, migration `V3`), TASK-17 to TASK-20, TASK-14D1 (audit log, migration `V4`), TASK-22 (void reason, migration `V5`), TASK-23 (profit report), TASK-25 (day closing, migration `V6`), TASK-26 (security fixes), and TASK-27 (partial returns, migration `V7`). Code references are given as
+These documents describe `main` after the review fixes (PR #36, migration `V3`), TASK-17 to TASK-20, TASK-14D1 (audit log, migration `V4`), TASK-22 (void reason, migration `V5`), TASK-23 (profit report), TASK-25 (day closing, migration `V6`), TASK-26 (security fixes), TASK-27 (partial returns, migration `V7`), and TASK-28 (audit log page and pager fix). Code references are given as
 `Class.method` so they can be found with IntelliJ's *Search Everywhere*.
