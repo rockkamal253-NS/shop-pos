@@ -26,7 +26,7 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 2. Environment variables: `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD` (required, must not be `admin123`) and optionally `APP_ADMIN_USERNAME`. `SESSION_COOKIE_SECURE` defaults to `true`; set it to `false` only for a plain-HTTP local test.
 3. HTTPS: the app does not terminate TLS. Put it behind a reverse proxy (nginx, Caddy, ...) that terminates HTTPS, sends `X-Forwarded-Proto` and `X-Forwarded-Host`, overwrites any `X-Forwarded-*` headers sent by clients and adds HSTS. Do not expose the app port directly to the network.
 4. One instance only: carts and login lockouts live in memory. Do not run two copies. A restart logs everybody out, empties the carts and resets the login lockouts.
-5. Backups: take a nightly `pg_dump` of the production database, keep several days, copy them off the server and test a restore once.
+5. Backups: run `scripts/backup.sh` nightly and test restores with `scripts/restore-check.sh`, copying both files off the server. See [docs/backup.md](docs/backup.md).
 6. Database: Flyway creates and updates the schema on startup. Never edit an applied migration; add a new `V<n>__name.sql`.
 7. Logs: watch for `Login failure limit reached for user ...` (5 failures: a cashier is locked, an admin throttled), `Possible guessing against user ...` (more than 100 failed logins in a window), `Expired N session(s) for user ...` (a user was cut off) and `Admin action: ...` (user created, password reset, user enabled or disabled).
 8. Updates: Dependabot opens weekly pull requests. Merge only when CI is green and review Spring Boot upgrades by hand.
@@ -53,6 +53,8 @@ src/main/resources/
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)
+scripts/backup.sh            saves a compressed PostgreSQL backup with checksum and prunes old ones
+scripts/restore-check.sh     verifies a backup by restoring it into a temporary database and dropping it
 ```
 
 Currency: `app.currency` (default EGP); all money is BigDecimal scale 2. Sales and stock adjustments run
