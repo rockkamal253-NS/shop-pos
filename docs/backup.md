@@ -11,6 +11,15 @@ ShopPOS stores its data in PostgreSQL. Use `scripts/backup.sh` for nightly backu
 ## 2. Set up
 
 - Make sure `pg_dump` is not older than the PostgreSQL server's major version.
+- Create a database user that can only read. Run this once as the PostgreSQL administrator (`postgres`):
+
+  ```sql
+  CREATE ROLE shoppos_backup LOGIN PASSWORD 'your_password_here';
+  GRANT pg_read_all_data TO shoppos_backup;
+  ```
+
+  Without the `GRANT`, every backup fails with "permission denied".
+
 - Create a backup folder that only the backup user can open:
 
   ```bash
@@ -58,16 +67,16 @@ The script verifies the checksum, loads the backup into a new temporary database
 
 1. Stop the app.
 2. Run `scripts/restore-check.sh` on the backup file.
-3. Create a **new** database owned by the app's user:
+3. As the PostgreSQL administrator (`postgres`), create a **new** database owned by the app's user (the name in `PROD_DB_USER`, here `shoppos`):
 
    ```bash
-   createdb --owner=shoppos shoppos_restored
+   PGHOST=localhost PGUSER=postgres createdb --owner=shoppos shoppos_restored
    ```
 
-4. Load the backup into that new database as the app's user:
+4. Load the backup into that new database **as the app's user**. `PGUSER` matters: if another user loads it, the tables belong to that user and the app cannot start ("permission denied"):
 
    ```bash
-   pg_restore --exit-on-error --single-transaction --no-owner --no-privileges -d shoppos_restored /path/to/shoppos-YYYYMMDD-HHMMSS.dump
+   PGHOST=localhost PGUSER=shoppos pg_restore --exit-on-error --single-transaction --no-owner --no-privileges -d shoppos_restored /path/to/shoppos-YYYYMMDD-HHMMSS.dump
    ```
 
 5. Point `PROD_DB_URL` at `shoppos_restored`.
