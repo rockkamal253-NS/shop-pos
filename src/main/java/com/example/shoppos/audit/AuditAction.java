@@ -1,5 +1,7 @@
 package com.example.shoppos.audit;
 
+import java.util.Locale;
+
 public enum AuditAction {
     LOGIN_SUCCESS,
     LOGIN_FAILED,
@@ -14,5 +16,10 @@ public enum AuditAction {
     PRODUCT_CREATED,
     PRODUCT_UPDATED,
     PRODUCT_DELETED,
-    STOCK_ADJUSTED
+    STOCK_ADJUSTED;
+
+    public String label() {
+        String lower = name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
 }

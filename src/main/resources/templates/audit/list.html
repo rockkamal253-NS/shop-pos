@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout('Audit log', ~{::#page-content})}">
+<head><title>Audit log</title></head>
+<body>
+<div id="page-content">
+
+    <!-- Filters -->
+    <form th:action="@{/admin/audit}" method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4"
+          th:object="${filter}">
+        <div>
+            <label class="label" for="from">From</label>
+            <input type="date" id="from" class="input h-10" th:field="*{from}">
+        </div>
+        <div>
+            <label class="label" for="to">To</label>
+            <input type="date" id="to" class="input h-10" th:field="*{to}">
+        </div>
+        <div>
+            <label class="label" for="user">User</label>
+            <input type="text" id="user" class="input h-10 w-44" th:field="*{user}" placeholder="Username">
+        </div>
+        <div>
+            <label class="label" for="action">Action</label>
+            <select id="action" class="input h-10 w-48" th:field="*{action}">
+                <option value="">All actions</option>
+                <option th:each="a : ${actions}" th:value="${a.name()}" th:text="${a.label()}">Action</option>
+            </select>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                <svg th:replace="~{fragments/icons :: search('h-4 w-4')}"></svg>
+                Apply filters
+            </button>
+            <a th:href="@{/admin/audit}" class="btn btn-secondary">Clear</a>
+        </div>
+    </form>
+
+    <div th:if="${errorMessage != null}"
+         class="mb-4 flex items-start gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2.5 text-danger-700"
+         role="alert">
+        <svg th:replace="~{fragments/icons :: alert('h-5 w-5 shrink-0')}"></svg>
+        <span th:text="${errorMessage}">Filter error</span>
+    </div>
+
+    <div class="table-wrap max-h-[60vh]" th:if="${page.hasContent()}">
+        <table class="data">
+            <thead>
+            <tr>
+                <th class="th">Time</th>
+                <th class="th">User</th>
+                <th class="th">Action</th>
+                <th class="th">Target</th>
+                <th class="th">Details</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr class="row-hover" th:each="e : ${page.content}">
+                <td class="td whitespace-nowrap text-slate-500" th:text="${@fmt.dateTime(e.occurredAt)}">time</td>
+                <td class="td font-medium text-slate-800" th:text="${e.actorUsername}">user</td>
+                <td class="td whitespace-nowrap text-slate-700" th:text="${e.action.label()}">Action</td>
+                <td class="td text-slate-700"
+                    th:with="hasLabel=${e.targetLabel != null and !e.targetLabel.isBlank()},
+                             hasId=${e.targetId != null},
+                             targetText=${hasLabel ? e.targetLabel : (hasId ? ((e.targetType != null and !e.targetType.isBlank() ? e.targetType : 'TARGET') + ' #' + e.targetId) : '—')}">
+                    <a th:if="${e.targetType == 'SALE' and hasId}"
+                       th:href="@{/sales/{id}(id=${e.targetId})}"
+                       class="text-primary-600 hover:underline"
+                       th:text="${targetText}">Sale #1</a>
+                    <span th:unless="${e.targetType == 'SALE' and hasId}"
+                          th:text="${targetText}">Target</span>
+                </td>
+                <td class="td text-slate-500"
+                    th:text="${e.details != null and !e.details.isBlank()} ? ${e.details} : '—'">Details</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card flex flex-col items-center gap-2 px-4 py-16 text-center"
+         th:if="${!page.hasContent() and errorMessage == null}">
+        <svg th:replace="~{fragments/icons :: eye('h-8 w-8 text-slate-300')}"></svg>
+        <p class="font-medium text-slate-700">No audit entries found.</p>
+        <p class="text-xs text-slate-400">Try widening the date range or clearing the filters.</p>
+    </div>
+
+    <th:block th:with="pageUrl=@{/admin/audit(from=${filter.from}, to=${filter.to}, user=${filter.user}, action=${filter.action})}">
+        <th:block th:replace="~{fragments/pager :: pager(${page}, ${pageUrl})}"></th:block>
+    </th:block>
+
+</div>
+</body>
+</html>

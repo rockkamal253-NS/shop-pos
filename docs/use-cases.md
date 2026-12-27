@@ -38,7 +38,8 @@ flowchart LR
         uc18(["UC18 Profit report"])
         uc19(["UC19 Close the day"])
         uc20(["UC20 Return items"])
-        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19 ~~~ uc20
+        uc21(["UC21 Read the audit log"])
+        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19 ~~~ uc20 ~~~ uc21
     end
 
     cashier --- reg
@@ -78,6 +79,7 @@ discount (cashiers are capped at 20% by default; the dev profile raises the cap 
 | UC18 | Profit report | `GET /admin/reports/profit?from=&to=` | Sales count, revenue, refunds, discounts, cost of goods, gross profit, margin, and top 50 products by profit for a date range | Only `COMPLETED` sales count; returns in the period reduce revenue, discounts, restocked cost and product rows; margin is omitted when revenue is zero or negative; lines with `unit_cost = NULL` are excluded from cost and flagged with a warning; product rows are before sale-level discounts |
 | UC19 | Close the day | `GET/POST /admin/reports/closing?date=` | Live cash/card sales and refunds for a day, per-cashier breakdown (before voids and returns), void list, return list, and a form to enter starting cash and counted cash to save a permanent closing | Admin only; one closing per calendar day (never edited or deleted); future dates refused; refunds count on the day of the void or return; warns if sales, voids or returns occur after closing |
 | UC20 | Return items | `GET/POST /sales/{id}/return` | Admin returns some or all units of a completed sale, choosing per line whether each returns to stock, with a required reason | Admin only (URL rule and `@PreAuthorize`); within `app.return-window-days` (default 14); cumulative refund formula shares discounts without cent drift; stale sale version refused; recorded in `audit_log` as `SALE_RETURNED` |
+| UC21 | Read the audit log | `GET /admin/audit` | Read-only list of recorded audit events (50 per page, newest first), filtered by date range, exact username and action | Admin only; no edits or deletes; invalid filters or reversed dates show a plain message with no rows; sale targets link to `/sales/{id}` |
 
 ## Password policy (UC8, UC17)
 

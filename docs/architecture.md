@@ -99,13 +99,13 @@ flowchart TB
 | `sale` | `Sale`, `SaleItem`, `SaleReturn`, `SaleReturnItem`, session `Cart`, checkout, void and partial returns, the register (POS), receipts, sales history |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
 | `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
-| `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
+| `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
 
 ## Front end
 
 | Part | What it is |
 |---|---|
-| Pages | 23 Thymeleaf templates under `src/main/resources/templates/` |
+| Pages | 25 Thymeleaf templates under `src/main/resources/templates/` |
 | Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
 | Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
 | JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
