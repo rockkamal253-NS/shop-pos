@@ -1,6 +1,10 @@
 package com.example.shoppos.user;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,4 +22,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByIdAndEnabledTrueAndRoleAndPassword(Long id, Role role, String password);
 
     List<User> findByRoleOrderByIdAsc(Role role);
+
+    /** Locks these users until the transaction ends, so two changes that depend on each other run one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.role = :role order by u.id")
+    List<User> findByRoleForUpdate(@Param("role") Role role);
 }

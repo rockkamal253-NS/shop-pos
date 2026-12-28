@@ -192,7 +192,7 @@ class OneSalePerCheckoutTest {
                 });
             }
             return invocation.callRealMethod();
-        }).when(saleService).completeSale(any(Cart.class), any(User.class));
+        }).when(saleService).completeSale(any(Cart.class), any(User.class), any());
 
         MvcResult result = mvc.perform(post("/pos/checkout")
                         .session(session)
@@ -560,6 +560,6 @@ class OneSalePerCheckoutTest {
         assertThat(body).contains("id=\"checkoutKey\"");
         assertThat(body).contains("name=\"checkoutKey\"");
         assertThat(body).contains("value=\"" + key + "\"");
-        assertThat(body).contains("hx-include=\"#checkoutKey\"");
+        assertThat(body).contains("hx-include=\"#checkoutKey, #expectedTotal\"");
     }
 }

@@ -83,7 +83,7 @@ class PosControllerTest {
         when(cartService.getCart(any())).thenReturn(cart);
         when(currentUserService.getCurrent(any())).thenReturn(cashier);
         when(cartService.view(any())).thenReturn(cartView);
-        when(saleService.completeSale(any(), any()))
+        when(saleService.completeSale(any(), any(), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 1L));
 
         mockMvc.perform(post("/pos/checkout")
@@ -95,7 +95,7 @@ class PosControllerTest {
                 .andExpect(header().string("HX-Trigger", containsString("Stock just changed. Please review the cart and try again.")));
 
         verify(cartService, never()).clear(any());
-        verify(saleService, times(2)).completeSale(any(), any());
+        verify(saleService, times(2)).completeSale(any(), any(), any());
     }
 
     @Test
@@ -113,7 +113,7 @@ class PosControllerTest {
 
         when(cartService.getCart(any())).thenReturn(cart);
         when(currentUserService.getCurrent(any())).thenReturn(cashier);
-        when(saleService.completeSale(any(), any())).thenReturn(sale);
+        when(saleService.completeSale(any(), any(), any())).thenReturn(sale);
 
         mockMvc.perform(post("/pos/checkout")
                         .principal(auth)
@@ -139,7 +139,7 @@ class PosControllerTest {
 
         when(cartService.getCart(any())).thenReturn(cart);
         when(currentUserService.getCurrent(any())).thenReturn(cashier);
-        when(saleService.completeSale(any(), any()))
+        when(saleService.completeSale(any(), any(), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 1L))
                 .thenReturn(sale);
 
@@ -151,7 +151,7 @@ class PosControllerTest {
                 .andExpect(content().string(emptyString()));
 
         verify(cartService).clear(session);
-        verify(saleService, times(2)).completeSale(any(), any());
+        verify(saleService, times(2)).completeSale(any(), any(), any());
     }
 
     @Test
@@ -165,7 +165,7 @@ class PosControllerTest {
         when(cartService.getCart(any())).thenReturn(cart);
         when(currentUserService.getCurrent(any())).thenReturn(cashier);
         when(cartService.view(any())).thenReturn(emptyCartView());
-        when(saleService.completeSale(any(), any()))
+        when(saleService.completeSale(any(), any(), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Product.class, 1L))
                 .thenThrow(new InsufficientStockException(List.of("Milk (need 2, left 1)")));
 
@@ -177,7 +177,7 @@ class PosControllerTest {
                 .andExpect(model().attribute("checkoutError", containsString("not enough stock")));
 
         verify(cartService, never()).clear(any());
-        verify(saleService, times(2)).completeSale(any(), any());
+        verify(saleService, times(2)).completeSale(any(), any(), any());
     }
 
     @Test
@@ -191,7 +191,7 @@ class PosControllerTest {
         when(cartService.getCart(any())).thenReturn(cart);
         when(currentUserService.getCurrent(any())).thenReturn(cashier);
         when(cartService.view(any())).thenReturn(emptyCartView());
-        when(saleService.completeSale(any(), any()))
+        when(saleService.completeSale(any(), any(), any()))
                 .thenThrow(new InsufficientStockException(List.of("Milk (need 2, left 1)")));
 
         mockMvc.perform(post("/pos/checkout")
@@ -202,7 +202,7 @@ class PosControllerTest {
                 .andExpect(model().attribute("checkoutError", containsString("not enough stock")));
 
         verify(cartService, never()).clear(any());
-        verify(saleService, times(1)).completeSale(any(), any());
+        verify(saleService, times(1)).completeSale(any(), any(), any());
     }
 
     private static UsernamePasswordAuthenticationToken authFor(User user) {

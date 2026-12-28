@@ -20,6 +20,11 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 
 `./mvnw clean verify` runs the full suite. The PostgreSQL query tests use Testcontainers and need Docker; without Docker they are skipped, so before merging check that the CI log shows `Skipped: 0`.
 
+`verify` also fails when:
+
+- **test coverage drops** below 88% of lines or 75% of branches (JaCoCo). Open `target/site/jacoco/index.html` to see which lines no test runs.
+- **SpotBugs finds a bug pattern.** Fix it; only if it is not a bug, add it with the reason to `spotbugs-exclude.xml`.
+
 ## Deploying to production
 
 1. Profile: set `SPRING_PROFILES_ACTIVE=prod`. The app refuses to start without a profile.
