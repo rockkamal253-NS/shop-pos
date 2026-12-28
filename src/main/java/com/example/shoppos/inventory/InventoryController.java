@@ -2,12 +2,11 @@ package com.example.shoppos.inventory;
 
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Product;
-import com.example.shoppos.product.ProductRepository;
+import com.example.shoppos.product.ProductService;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.UserPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -23,26 +22,21 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/inventory")
 public class InventoryController {
 
-    private static final int PAGE_SIZE = 25;
-
     private final InventoryService inventory;
-    private final ProductRepository products;
-    private final StockMovementRepository movements;
+    private final ProductService products;
     private final CurrentUserService currentUser;
 
-    public InventoryController(InventoryService inventory, ProductRepository products,
-                               StockMovementRepository movements, CurrentUserService currentUser) {
+    public InventoryController(InventoryService inventory, ProductService products, CurrentUserService currentUser) {
         this.inventory = inventory;
         this.products = products;
-        this.movements = movements;
         this.currentUser = currentUser;
     }
 
     @GetMapping("/adjust")
     public String adjustForm(@RequestParam(required = false) Long productId, Model model) {
         model.addAttribute("form", new StockAdjustForm());
-        model.addAttribute("products", products.findAll());
-        model.addAttribute("selected", productId != null ? products.findById(productId).orElse(null) : null);
+        model.addAttribute("products", products.listAll());
+        model.addAttribute("selected", productId != null ? products.find(productId).orElse(null) : null);
         if (productId != null) {
             StockAdjustForm form = new StockAdjustForm();
             form.setProductId(productId);
@@ -58,8 +52,8 @@ public class InventoryController {
                          Model model,
                          RedirectAttributes ra) {
         if (binding.hasErrors()) {
-            model.addAttribute("products", products.findAll());
-            model.addAttribute("selected", form.getProductId() != null ? products.findById(form.getProductId()).orElse(null) : null);
+            model.addAttribute("products", products.listAll());
+            model.addAttribute("selected", form.getProductId() != null ? products.find(form.getProductId()).orElse(null) : null);
             return "inventory/adjust";
         }
         try {
@@ -69,8 +63,8 @@ public class InventoryController {
             return "redirect:/inventory/movements?productId=" + product.getId();
         } catch (BusinessRuleException e) {
             model.addAttribute("adjustError", e.getMessage());
-            model.addAttribute("products", products.findAll());
-            model.addAttribute("selected", form.getProductId() != null ? products.findById(form.getProductId()).orElse(null) : null);
+            model.addAttribute("products", products.listAll());
+            model.addAttribute("selected", form.getProductId() != null ? products.find(form.getProductId()).orElse(null) : null);
             return "inventory/adjust";
         }
     }
@@ -79,10 +73,8 @@ public class InventoryController {
     public String movements(@RequestParam Long productId,
                             @RequestParam(defaultValue = "0") int page,
                             Model model) {
-        Product product = products.findById(productId)
-                .orElseThrow(() -> new com.example.shoppos.common.web.NotFoundException("Product not found."));
-        Page<StockMovement> result = movements.findByProductIdOrderByCreatedAtDesc(productId,
-                PageRequest.of(Math.max(0, page), PAGE_SIZE));
+        Product product = products.get(productId);
+        Page<StockMovement> result = inventory.movements(productId, page);
         model.addAttribute("product", product);
         model.addAttribute("page", result);
         return "inventory/movements";

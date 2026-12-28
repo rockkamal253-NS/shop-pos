@@ -6,8 +6,8 @@ import com.example.shoppos.common.web.Toasts;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
+import com.example.shoppos.user.UserAdminService;
 import com.example.shoppos.user.UserPrincipal;
-import com.example.shoppos.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.domain.Page;
@@ -31,10 +31,10 @@ import java.time.LocalDateTime;
 public class SaleController {
 
     private final SaleService sales;
-    private final UserRepository users;
+    private final UserAdminService users;
     private final CurrentUserService currentUser;
 
-    public SaleController(SaleService sales, UserRepository users, CurrentUserService currentUser) {
+    public SaleController(SaleService sales, UserAdminService users, CurrentUserService currentUser) {
         this.sales = sales;
         this.users = users;
         this.currentUser = currentUser;
@@ -64,7 +64,7 @@ public class SaleController {
         LocalDateTime to = filter.getTo() != null ? filter.getTo().plusDays(1).atStartOfDay() : null;
         Page<Sale> result = sales.search(from, to, filter.getCashierId(), page);
         model.addAttribute("page", result);
-        model.addAttribute("cashiers", users.findByRoleOrderByIdAsc(Role.CASHIER));
+        model.addAttribute("cashiers", users.listCashiers());
         return "sale/list";
     }
 

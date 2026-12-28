@@ -22,6 +22,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class ProductService {
@@ -73,6 +74,16 @@ public class ProductService {
         }
         auditService.record(AuditAction.PRODUCT_CREATED, "PRODUCT", product.getId(), product.getName(), null);
         return product;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Product> listAll() {
+        return products.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Product> find(Long id) {
+        return products.findById(id);
     }
 
     @Transactional(readOnly = true)

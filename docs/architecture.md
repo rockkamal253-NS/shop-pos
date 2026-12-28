@@ -43,7 +43,8 @@ flowchart LR
 ## Layers and packages
 
 Package by feature under `com.example.shoppos`. Controllers stay thin, business rules live in services,
-and every write that touches stock or money runs in one transaction.
+and every write that touches stock or money runs in one transaction. Controllers never use a repository
+directly, and `ControllerLayerTest` checks it.
 
 ```mermaid
 flowchart TB

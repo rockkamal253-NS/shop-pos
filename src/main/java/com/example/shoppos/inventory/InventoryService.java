@@ -7,11 +7,15 @@ import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
 import com.example.shoppos.user.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InventoryService {
+
+    private static final int PAGE_SIZE = 25;
 
     private final StockMovementRepository movements;
     private final ProductRepository products;
@@ -68,5 +72,11 @@ public class InventoryService {
     @Transactional
     public void record(Product product, MovementType type, int delta, String reference, User user, String note) {
         movements.save(new StockMovement(product, type, delta, product.getStockQuantity(), reference, user, note));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<StockMovement> movements(Long productId, int page) {
+        return movements.findByProductIdOrderByCreatedAtDesc(productId,
+                PageRequest.of(Math.max(0, page), PAGE_SIZE));
     }
 }
