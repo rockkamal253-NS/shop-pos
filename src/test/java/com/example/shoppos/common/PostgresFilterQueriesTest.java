@@ -46,6 +46,7 @@ import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -911,5 +912,48 @@ class PostgresFilterQueriesTest {
         // All filters together
         assertThat(auditRepository.search(t2, t3, "aud_pg_1", EnumSet.of(AuditAction.SALE_VOIDED), PageRequest.of(0, 10, sort)).getContent())
                 .extracting(AuditEntry::getId).containsExactly(e3.getId());
+    }
+
+    // --- Sale checkout_key (TASK-31) ---
+
+    @Test
+    void checkoutKeyLookupAndUniqueConstraintWorkOnPostgres() {
+        UUID key = UUID.randomUUID();
+        Sale s1 = new Sale(cashier1, new BigDecimal("10.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"),
+                PaymentMethod.CARD, null, null);
+        s1.setCheckoutKey(key);
+        s1 = saleRepository.saveAndFlush(s1);
+
+        assertThat(saleRepository.findByCheckoutKeyAndCashierId(key, cashier1.getId()))
+                .isPresent()
+                .get()
+                .extracting(Sale::getId)
+                .isEqualTo(s1.getId());
+        assertThat(saleRepository.findByCheckoutKeyAndCashierId(key, cashier2.getId())).isEmpty();
+
+        Sale duplicate = new Sale(cashier1, new BigDecimal("10.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"),
+                PaymentMethod.CARD, null, null);
+        duplicate.setCheckoutKey(key);
+        assertThatThrownBy(() -> saleRepository.saveAndFlush(duplicate))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void twoSalesWithNullCheckoutKeyAreAcceptedOnPostgres() {
+        Sale nullKey1 = new Sale(cashier1, new BigDecimal("10.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"),
+                PaymentMethod.CARD, null, null);
+        Sale nullKey2 = new Sale(cashier1, new BigDecimal("12.00"), DiscountType.NONE,
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("12.00"),
+                PaymentMethod.CARD, null, null);
+
+        Sale saved1 = saleRepository.saveAndFlush(nullKey1);
+        Sale saved2 = saleRepository.saveAndFlush(nullKey2);
+
+        assertThat(saved1.getCheckoutKey()).isNull();
+        assertThat(saved2.getCheckoutKey()).isNull();
+        assertThat(saved1.getId()).isNotEqualTo(saved2.getId());
     }
 }

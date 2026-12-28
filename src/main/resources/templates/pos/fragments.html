@@ -190,10 +190,11 @@
             Amount will be charged on the customer&rsquo;s card at the terminal.
         </p>
 
+        <input type="hidden" id="checkoutKey" name="checkoutKey" th:value="${checkoutKey}">
         <button type="button" class="btn btn-primary h-12 w-full text-base font-semibold" data-loading
                 th:disabled="${cart.lines.isEmpty()
                     or (cart.paymentMethod.name() == 'CASH' and (cart.cashTendered == null or cart.changeDue < 0))}"
-                th:attr="hx-post=@{/pos/checkout}" hx-target="#cart-panel" hx-swap="innerHTML">
+                th:attr="hx-post=@{/pos/checkout}" hx-include="#checkoutKey" hx-target="#cart-panel" hx-swap="innerHTML">
             Complete sale
         </button>
     </div>

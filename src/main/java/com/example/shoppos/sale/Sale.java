@@ -23,6 +23,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A completed (or voided) sale. Product name and price are snapshotted on the
@@ -38,6 +39,9 @@ public class Sale {
 
     @Version
     private Long version;
+
+    @Column(name = "checkout_key", unique = true, updatable = false)
+    private UUID checkoutKey;
 
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "cashier_id", nullable = false)
@@ -194,6 +198,14 @@ public class Sale {
 
     public Long getVersion() {
         return version;
+    }
+
+    public UUID getCheckoutKey() {
+        return checkoutKey;
+    }
+
+    public void setCheckoutKey(UUID checkoutKey) {
+        this.checkoutKey = checkoutKey;
     }
 
     public com.example.shoppos.user.User getCashier() {
