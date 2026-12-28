@@ -184,13 +184,16 @@ public class ProductService {
         return price != null ? price.setScale(2, RoundingMode.HALF_UP) : null;
     }
 
+    /** Compares the trimmed values, because those are the ones that get saved. */
     private void validateUniqueness(ProductForm form, Long excludeId) {
-        if (excludeId == null ? products.existsBySkuIgnoreCase(form.getSku())
-                              : products.existsBySkuIgnoreCaseAndIdNot(form.getSku(), excludeId)) {
+        String sku = form.getSku().trim();
+        String barcode = form.getBarcode().trim();
+        if (excludeId == null ? products.existsBySkuIgnoreCase(sku)
+                              : products.existsBySkuIgnoreCaseAndIdNot(sku, excludeId)) {
             throw new DuplicateValueException("sku", "This SKU is already used by another product.");
         }
-        if (excludeId == null ? products.existsByBarcodeIgnoreCase(form.getBarcode())
-                              : products.existsByBarcodeIgnoreCaseAndIdNot(form.getBarcode(), excludeId)) {
+        if (excludeId == null ? products.existsByBarcodeIgnoreCase(barcode)
+                              : products.existsByBarcodeIgnoreCaseAndIdNot(barcode, excludeId)) {
             throw new DuplicateValueException("barcode", "This barcode is already used by another product.");
         }
     }

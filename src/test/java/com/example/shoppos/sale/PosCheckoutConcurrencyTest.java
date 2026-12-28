@@ -88,7 +88,7 @@ class PosCheckoutConcurrencyTest {
 
         Sale sale = mock(Sale.class);
         when(sale.getId()).thenReturn(100L);
-        when(saleService.completeSale(any(), any())).thenAnswer(invocation -> {
+        when(saleService.completeSale(any(), any(), any())).thenAnswer(invocation -> {
             Thread.sleep(300);
             return sale;
         });
@@ -118,7 +118,7 @@ class PosCheckoutConcurrencyTest {
         }
         executor.shutdown();
 
-        verify(saleService, times(1)).completeSale(any(), any());
+        verify(saleService, times(1)).completeSale(any(), any(), any());
         long redirectCount = results.stream()
                 .map(MvcResult::getResponse)
                 .filter(r -> r.getHeader("HX-Redirect") != null)

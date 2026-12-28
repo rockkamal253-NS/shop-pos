@@ -30,6 +30,10 @@ flowchart TD
 | Products, categories, inventory, sales list, void, returns (`/sales/{id}/return`), users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`), audit log (`/admin/audit`) | yes | no (403) |
 | Own account `/account/**` | yes | yes |
 
+Creating, enabling or disabling a user and resetting a password are saved in the same transaction as their audit
+row, so none of them can happen without a record. Disabling an admin locks all admin rows first, so two admins
+who disable each other at the same moment cannot leave the shop without an admin.
+
 Defence in depth: `SaleService.voidSale` also carries `@PreAuthorize("hasRole('ADMIN')")`, so the void stays
 admin-only even if a URL rule is changed by mistake. `GlobalExceptionHandler` rethrows `AccessDeniedException`
 and `AuthenticationException`, so such a refusal becomes a proper 403 or login redirect, not a 500 page.

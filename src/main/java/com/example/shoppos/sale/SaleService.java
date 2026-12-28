@@ -63,8 +63,18 @@ public class SaleService {
         this(sales, products, inventory, auditService, 20);
     }
 
+    /** Completes the sale without comparing the total with a page. */
     @Transactional
     public Sale completeSale(Cart cart, User cashier) {
+        return completeSale(cart, cashier, null);
+    }
+
+    /**
+     * @param expectedTotal the total the cashier saw; the sale is refused when it is not the total now,
+     *                      because a price changed in between. Null skips this check.
+     */
+    @Transactional
+    public Sale completeSale(Cart cart, User cashier, BigDecimal expectedTotal) {
         if (cart.isEmpty()) {
             throw new BusinessRuleException("The cart is empty.");
         }
@@ -106,6 +116,11 @@ public class SaleService {
                 cart.getDiscountValue(), cash ? cart.getCashTendered() : null);
         if (subtotal.compareTo(CartService.MAX_AMOUNT) > 0 || totals.total().compareTo(CartService.MAX_AMOUNT) > 0) {
             throw new BusinessRuleException("This sale is too large for one transaction. Split it into two sales.");
+        }
+        // Inside the transaction: a price change after this point fails on the product version instead.
+        if (expectedTotal != null && expectedTotal.compareTo(totals.total()) != 0) {
+            throw new BusinessRuleException("The total changed from " + expectedTotal.toPlainString() + " to "
+                    + totals.total().toPlainString() + ". Check it with the customer, then complete the sale again.");
         }
         if (cash && (cart.getCashTendered() == null || totals.changeDue().signum() < 0)) {
             throw new BusinessRuleException("Cash tendered is less than the total.");

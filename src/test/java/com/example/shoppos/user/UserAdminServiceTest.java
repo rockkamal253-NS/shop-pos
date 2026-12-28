@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,9 @@ class UserAdminServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private AuditService auditService;
+
+    @Mock
     private UserSessionService userSessionService;
 
     private PasswordEncoder passwordEncoder;
@@ -42,7 +46,7 @@ class UserAdminServiceTest {
         passwordEncoder = new BCryptPasswordEncoder();
         Clock clock = Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneId.of("UTC"));
         loginAttemptService = new LoginAttemptService(clock, 5, 10);
-        userAdminService = new UserAdminService(userRepository, passwordEncoder, loginAttemptService, userSessionService);
+        userAdminService = new UserAdminService(userRepository, passwordEncoder, loginAttemptService, userSessionService, auditService);
     }
 
     private User createUser(Long id, String username, String rawPassword, String displayName, Role role, boolean enabled) {
@@ -224,7 +228,7 @@ class UserAdminServiceTest {
     void setEnabled_disablingOnlyEnabledAdminRejected() {
         User targetAdmin = createUser(2L, "admin2", "password123", "Admin Two", Role.ADMIN, true);
         when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
-        when(userRepository.findByRoleOrderByIdAsc(Role.ADMIN)).thenReturn(List.of(targetAdmin));
+        when(userRepository.findByRoleForUpdate(Role.ADMIN)).thenReturn(List.of(targetAdmin));
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> userAdminService.setEnabled(1L, 2L, false));
@@ -240,7 +244,7 @@ class UserAdminServiceTest {
         User otherAdmin = createUser(1L, "admin1", "password123", "Admin One", Role.ADMIN, true);
         User targetAdmin = createUser(2L, "admin2", "password123", "Admin Two", Role.ADMIN, true);
         when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
-        when(userRepository.findByRoleOrderByIdAsc(Role.ADMIN)).thenReturn(List.of(otherAdmin, targetAdmin));
+        when(userRepository.findByRoleForUpdate(Role.ADMIN)).thenReturn(List.of(otherAdmin, targetAdmin));
 
         userAdminService.setEnabled(1L, 2L, false);
 

@@ -189,6 +189,7 @@ public class PosController {
     /** Completes the sale in one transaction, then HTMX-redirects to the printable receipt. */
     @PostMapping("/checkout")
     public Object checkout(@RequestParam(required = false) UUID checkoutKey,
+                           @RequestParam(required = false) BigDecimal expectedTotal,
                            HttpSession session,
                            Model model,
                            HttpServletResponse response,
@@ -209,7 +210,7 @@ public class PosController {
                     if (!key.equals(cart.getCheckoutKey())) {
                         throw new BusinessRuleException("This page was out of date. Please check the cart and try again.");
                     }
-                    sale = completeOnce(cart, cashier);
+                    sale = completeOnce(cart, cashier, expectedTotal);
                 }
                 if (key.equals(cart.getCheckoutKey())) {
                     carts.clear(session);
@@ -237,12 +238,12 @@ public class PosController {
      * Completes the sale, with one retry when stock changed at the same moment. If it fails because the same
      * checkout was already saved (another request, or a lost answer from the database), returns that sale.
      */
-    private Sale completeOnce(Cart cart, User cashier) {
+    private Sale completeOnce(Cart cart, User cashier, BigDecimal expectedTotal) {
         try {
             try {
-                return sales.completeSale(cart, cashier);
+                return sales.completeSale(cart, cashier, expectedTotal);
             } catch (OptimisticLockingFailureException ignored) {
-                return sales.completeSale(cart, cashier);
+                return sales.completeSale(cart, cashier, expectedTotal);
             }
         } catch (RuntimeException e) {
             return sales.findCompleted(cart.getCheckoutKey(), cashier).orElseThrow(() -> e);

@@ -73,6 +73,9 @@ Why it is safe:
   each other in a circle.
 - **No double sale.** The session lock handles the double click, and the UNIQUE `checkout_key` in the database handles everything else: lost answers from the database, lost answers in the browser, stale tabs, and concurrent requests sharing the same cart (`PosCheckoutConcurrencyTest`, `OneSalePerCheckoutTest`).
 - **Known limit.** If the answer was lost and the cashier then changes the cart before clicking again, the receipt shows the sale as it was saved, without the later change. The receipt is always the truth.
+- **The customer pays what the screen shows.** The page sends the total it showed (`expectedTotal`). If a price
+  changed in between, nothing is saved: the cart is redrawn with the new total and the cashier confirms again
+  (`PriceChangeTest`).
 - **Prices come from the database at checkout**, not from the page, and the discount cap is checked again
   here even though the discount form already checked it.
 

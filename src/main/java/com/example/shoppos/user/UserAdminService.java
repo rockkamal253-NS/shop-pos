@@ -1,5 +1,7 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,15 +18,18 @@ public class UserAdminService {
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
     private final UserSessionService sessions;
+    private final AuditService auditService;
 
     public UserAdminService(UserRepository users,
                             PasswordEncoder passwordEncoder,
                             LoginAttemptService loginAttemptService,
-                            UserSessionService sessions) {
+                            UserSessionService sessions,
+                            AuditService auditService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
         this.sessions = sessions;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -59,7 +64,9 @@ public class UserAdminService {
         PasswordPolicy.validate(rawPassword, trimmedUsername, role);
 
         User user = new User(trimmedUsername, passwordEncoder.encode(rawPassword), trimmedDisplayName, role);
-        return users.save(user);
+        User saved = users.save(user);
+        auditService.record(AuditAction.USER_CREATED, "USER", saved.getId(), saved.getUsername(), "role=" + role);
+        return saved;
     }
 
     @Transactional
@@ -78,6 +85,7 @@ public class UserAdminService {
 
         target.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(target);
+        auditService.record(AuditAction.USER_PASSWORD_RESET, "USER", target.getId(), null, null);
         loginAttemptService.loginSucceeded(target.getUsername());
         sessions.expireSessionsAfterCommit(target.getUsername());
     }
@@ -95,7 +103,7 @@ public class UserAdminService {
         }
 
         if (!enabled && target.getRole() == Role.ADMIN) {
-            long otherEnabledAdmins = users.findByRoleOrderByIdAsc(Role.ADMIN).stream()
+            long otherEnabledAdmins = users.findByRoleForUpdate(Role.ADMIN).stream()
                     .filter(u -> !isSameUser(u, target))
                     .filter(User::isEnabled)
                     .count();
@@ -106,6 +114,8 @@ public class UserAdminService {
 
         target.setEnabled(enabled);
         users.save(target);
+        auditService.record(enabled ? AuditAction.USER_ENABLED : AuditAction.USER_DISABLED,
+                "USER", target.getId(), null, null);
         if (!enabled) {
             sessions.expireSessionsAfterCommit(target.getUsername());
         }

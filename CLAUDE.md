@@ -21,7 +21,9 @@ their workflow and mode settings just do not apply to Claude Code. These limits 
 
 ## Build and test
 - `./mvnw clean verify` runs everything. It must pass before a change is called done.
-- The PostgreSQL tests (`PostgresFilterQueriesTest`, Testcontainers) need Docker running; without it they
+- `verify` includes JaCoCo limits (lines 88%, branches 75%) and SpotBugs. Never lower a limit or add to
+  `spotbugs-exclude.xml` just to make it pass; write the test or fix the code.
+- The PostgreSQL tests (`PostgresFilterQueriesTest`, `LastAdminPostgresTest`, Testcontainers) need Docker running; without it they
   are skipped. CI fails on any skipped test, so a run with skips is not a full pass. Say so if Docker was off.
 
 ## Facts that are easy to get wrong

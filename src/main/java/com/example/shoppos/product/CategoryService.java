@@ -31,10 +31,11 @@ public class CategoryService {
 
     @Transactional
     public Category create(CategoryForm form) {
-        if (categories.existsByNameIgnoreCase(form.getName())) {
+        String name = form.getName().trim();
+        if (categories.existsByNameIgnoreCase(name)) {
             throw new DuplicateValueException("name", "A category with this name already exists.");
         }
-        return categories.save(new Category(form.getName().trim()));
+        return categories.save(new Category(name));
     }
 
     @Transactional(readOnly = true)
@@ -44,11 +45,12 @@ public class CategoryService {
 
     @Transactional
     public Category update(Long id, CategoryForm form) {
-        if (categories.existsByNameIgnoreCaseAndIdNot(form.getName(), id)) {
+        String name = form.getName().trim();
+        if (categories.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new DuplicateValueException("name", "A category with this name already exists.");
         }
         Category category = get(id);
-        category.setName(form.getName().trim());
+        category.setName(name);
         return categories.save(category);
     }
 
