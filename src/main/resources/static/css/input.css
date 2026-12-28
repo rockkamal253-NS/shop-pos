@@ -145,6 +145,7 @@
     font-size: 14px;
     line-height: 20px;
     color: var(--color-text);
+    overflow-wrap: anywhere;
     animation: toast-in 0.18s ease-out;
 }
 .toast-success { border-left-color: var(--color-success); }

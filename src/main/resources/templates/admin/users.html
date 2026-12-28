@@ -5,9 +5,9 @@
 <body>
 <div id="page-content" class="space-y-6">
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6">
         <!-- New user card -->
-        <div class="lg:col-span-1">
+        <div>
             <form th:action="@{/admin/users}" method="post" class="card p-6 space-y-4">
                 <div>
                     <h2 class="text-base font-semibold text-slate-900">New user</h2>
@@ -50,7 +50,7 @@
         </div>
 
         <!-- Users table -->
-        <div class="lg:col-span-2">
+        <div class="min-w-0">
             <div class="table-wrap">
                 <table class="data">
                     <thead>
