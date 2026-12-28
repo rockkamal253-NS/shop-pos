@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -122,6 +124,7 @@ public class SaleService {
         Sale sale = new Sale(cashier, totals.subtotal(), cart.getDiscountType(), cart.getDiscountValue(),
                 totals.discountAmount(), totals.total(), cart.getPaymentMethod(),
                 cash ? cart.getCashTendered() : null, cash ? totals.changeDue() : null);
+        sale.setCheckoutKey(cart.getCheckoutKey());
         for (var entry : cart.getItems().entrySet()) {
             Product product = productMap.get(entry.getKey());
             sale.addItem(new SaleItem(product, entry.getValue(),
@@ -196,6 +199,11 @@ public class SaleService {
                         + " items=" + saved.getItems().size()
                         + " reason=" + trimmedReason);
         return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Sale> findCompleted(UUID checkoutKey, User cashier) {
+        return sales.findByCheckoutKeyAndCashierId(checkoutKey, cashier.getId());
     }
 
     @Transactional(readOnly = true)

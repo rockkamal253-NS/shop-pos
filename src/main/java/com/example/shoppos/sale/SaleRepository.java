@@ -13,11 +13,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     @EntityGraph(attributePaths = {"cashier", "items", "voidedBy"})
     Optional<Sale> findWithDetailsById(Long id);
+
+    Optional<Sale> findByCheckoutKeyAndCashierId(UUID checkoutKey, Long cashierId);
 
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
     @Query("select s from Sale s where s.id = :id")

@@ -23,6 +23,7 @@ import org.springframework.web.util.WebUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -187,24 +188,32 @@ public class PosController {
 
     /** Completes the sale in one transaction, then HTMX-redirects to the printable receipt. */
     @PostMapping("/checkout")
-    public Object checkout(HttpSession session,
+    public Object checkout(@RequestParam(required = false) UUID checkoutKey,
+                           HttpSession session,
                            Model model,
                            HttpServletResponse response,
                            @AuthenticationPrincipal UserPrincipal principal) {
         Supplier<Object> task = () -> {
             try {
                 Cart cart = carts.getCart(session);
-                if (cart.isEmpty()) {
-                    throw new BusinessRuleException("The cart is empty.");
-                }
                 User cashier = currentUser.getCurrent(principal);
+                UUID key = checkoutKey != null ? checkoutKey : cart.getCheckoutKey();
+                Optional<Sale> existing = sales.findCompleted(key, cashier);
                 Sale sale;
-                try {
-                    sale = sales.completeSale(cart, cashier);
-                } catch (OptimisticLockingFailureException ignored) {
-                    sale = sales.completeSale(cart, cashier);
+                if (existing.isPresent()) {
+                    sale = existing.get();
+                } else {
+                    if (cart.isEmpty()) {
+                        throw new BusinessRuleException("The cart is empty.");
+                    }
+                    if (!key.equals(cart.getCheckoutKey())) {
+                        throw new BusinessRuleException("This page was out of date. Please check the cart and try again.");
+                    }
+                    sale = completeOnce(cart, cashier);
                 }
-                carts.clear(session);
+                if (key.equals(cart.getCheckoutKey())) {
+                    carts.clear(session);
+                }
                 return org.springframework.http.ResponseEntity.ok()
                         .header("HX-Redirect", "/sales/" + sale.getId() + "/receipt?print=1")
                         .build();
@@ -224,8 +233,25 @@ public class PosController {
         return withCartLock(session, task);
     }
 
+    /**
+     * Completes the sale, with one retry when stock changed at the same moment. If it fails because the same
+     * checkout was already saved (another request, or a lost answer from the database), returns that sale.
+     */
+    private Sale completeOnce(Cart cart, User cashier) {
+        try {
+            try {
+                return sales.completeSale(cart, cashier);
+            } catch (OptimisticLockingFailureException ignored) {
+                return sales.completeSale(cart, cashier);
+            }
+        } catch (RuntimeException e) {
+            return sales.findCompleted(cart.getCheckoutKey(), cashier).orElseThrow(() -> e);
+        }
+    }
+
     private void fillModel(Model model, HttpSession session) {
         model.addAttribute("cart", carts.view(session));
+        model.addAttribute("checkoutKey", carts.getCart(session).getCheckoutKey());
         model.addAttribute("discountTypes", DiscountType.values());
         model.addAttribute("paymentMethods", PaymentMethod.values());
     }

@@ -17,10 +17,16 @@ sequenceDiagram
     participant DB as Database
     participant Cart as Session cart
 
-    Cashier->>Pos: POST /pos/checkout (htmx)
+    Cashier->>Pos: POST /pos/checkout with checkoutKey (htmx)
     Pos->>Pos: lock the session mutex
-    Pos->>Cart: getCart - refuse if empty
-    Pos->>Sales: completeSale(cart, cashier)
+    Pos->>Sales: findCompleted(key, cashier)
+    alt already saved
+        Sales-->>Pos: existing sale
+        Pos->>Cart: clear only if key matches current cart
+        Pos-->>Cashier: HX-Redirect to /sales/id/receipt?print=1
+    else not yet saved
+        Pos->>Cart: getCart - refuse if empty or key does not match cart
+        Pos->>Sales: completeSale(cart, cashier)
 
     rect rgba(120, 120, 120, 0.08)
     note over Sales,DB: one transaction
@@ -30,7 +36,7 @@ sequenceDiagram
     Sales->>Sales: totals via SalePricing, at most 9,999,999.99
     Sales->>Sales: CASH only - amount tendered entered and at least the total, CARD skips this
     Sales->>Sales: cashier discount at most 20 percent, admins exempt
-    Sales->>DB: insert sale + items with name, SKU, price and cost snapshots
+    Sales->>DB: insert sale (with checkout_key) + items with name, SKU, price and cost snapshots
     loop each product, sorted by id
         Sales->>DB: stock minus qty, version plus 1 (saveAndFlush)
         Sales->>DB: insert SALE movement, reference SALE #id
@@ -40,16 +46,21 @@ sequenceDiagram
     alt committed
         DB-->>Sales: ok
         Sales-->>Pos: sale
-        Pos->>Cart: clear
+        Pos->>Cart: clear only if key matches current cart
         Pos-->>Cashier: HX-Redirect to /sales/id/receipt?print=1
     else another till changed one of these products first
         DB-->>Sales: version conflict, whole transaction rolled back
         Sales-->>Pos: OptimisticLockingFailureException
         Pos->>Sales: completeSale again, once, in a new transaction
         note over Pos,Sales: success - same as committed. Second conflict - "Stock just changed. Please review the cart and try again."
+    else failure after another request or lost commit answer already saved the key
+        Sales-->>Pos: RuntimeException
+        Pos->>Sales: findCompleted(cart.checkoutKey, cashier)
+        note over Pos,Sales: if found, return that sale and clear the cart, otherwise rethrow
     else a rule fails
         Sales-->>Pos: InsufficientStockException or BusinessRuleException
         Pos-->>Cashier: cart redrawn with the error, cart kept, no retry
+    end
     end
 ```
 
@@ -60,8 +71,8 @@ Why it is safe:
   automatic retry re-reads stock and then either succeeds or reports the shortage.
 - **No deadlocks.** Products are always updated in ascending id order, so two transactions never wait on
   each other in a circle.
-- **No double sale from a double click.** The session mutex makes the second click wait; by then the first
-  has cleared the cart, so the second finds it empty and is refused (`PosCheckoutConcurrencyTest`).
+- **No double sale.** The session lock handles the double click, and the UNIQUE `checkout_key` in the database handles everything else: lost answers from the database, lost answers in the browser, stale tabs, and concurrent requests sharing the same cart (`PosCheckoutConcurrencyTest`, `OneSalePerCheckoutTest`).
+- **Known limit.** If the answer was lost and the cashier then changes the cart before clicking again, the receipt shows the sale as it was saved, without the later change. The receipt is always the truth.
 - **Prices come from the database at checkout**, not from the page, and the discount cap is checked again
   here even though the discount form already checked it.
 
