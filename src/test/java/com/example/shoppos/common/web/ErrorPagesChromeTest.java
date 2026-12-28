@@ -4,6 +4,7 @@ import com.example.shoppos.sale.SaleService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import com.example.shoppos.user.UserPrincipal;
+import com.example.shoppos.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -30,20 +32,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Transactional
 class ErrorPagesChromeTest {
 
     @Autowired
     private MockMvc mvc;
 
+    @Autowired
+    private UserRepository users;
+
     @MockitoBean
     private SaleService saleService;
 
-    private static UserPrincipal admin() {
-        return new UserPrincipal(new User("boss", "x", "Store Admin", Role.ADMIN));
+    private UserPrincipal admin() {
+        return new UserPrincipal(users.save(new User("boss", "x", "Store Admin", Role.ADMIN)));
     }
 
-    private static UserPrincipal cashier() {
-        return new UserPrincipal(new User("sara", "x", "Sara Hassan", Role.CASHIER));
+    private UserPrincipal cashier() {
+        return new UserPrincipal(users.save(new User("sara", "x", "Sara Hassan", Role.CASHIER)));
     }
 
     @Test

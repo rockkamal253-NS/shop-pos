@@ -26,7 +26,7 @@ their workflow and mode settings just do not apply to Claude Code. These limits 
 
 ## Facts that are easy to get wrong
 - Money is `BigDecimal` scale 2, HALF_UP. Never `double`/`float`.
-- Carts and login lockouts live in memory: one app instance only.
+- Carts and login lockouts live in memory: one app instance only. Logins and carts can survive a normal restart (`SESSION_PERSISTENT`), lockouts do not.
 - `sale_items.unit_cost` is the cost at the time of sale; rows from before V3 are NULL (unknown), not zero.
 - Times use the `Africa/Cairo` zone via the injected `Clock` (`app.timezone`).
 - The dev profile sets `max-cashier-discount-percent: 100`, so the 20% cashier cap only shows in tests and prod.

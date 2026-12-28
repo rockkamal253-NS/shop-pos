@@ -32,7 +32,8 @@ flowchart LR
 ```
 
 - **One instance only.** Carts, login lockouts and the list of signed-in sessions live in the JVM. A second
-  copy would not see them. A restart empties every cart, signs everyone out and clears all lockouts.
+  copy would not see them. A restart clears all lockouts. It also empties every cart and signs
+  everyone out, unless `SESSION_PERSISTENT=true` and the app was stopped normally (see [security.md](security.md#keeping-logins-over-a-restart)).
 - The app never terminates TLS. The proxy must overwrite any `X-Forwarded-*` header a client sends,
   because `server.forward-headers-strategy: framework` trusts them.
 - Startup refuses to run without a `dev`, `test` or `prod` profile (`ShopPosApplication.requireKnownProfile`).
@@ -152,7 +153,7 @@ sequenceDiagram
 | State | Where | Survives a restart |
 |---|---|---|
 | Products, categories, sales, stock ledger, users, audit log, day closings | Database | Yes |
-| Cart being built at a till | HTTP session attribute `posCart` | No |
+| Login and cart being built at a till | HTTP session (`posCart`) | Only with `SESSION_PERSISTENT=true` and a normal stop |
 | Failed-login counters, locks and throttles | `LoginAttemptService` map, at most 10,000 usernames | No |
-| Which sessions belong to which user | `SessionRegistryImpl` | No |
-| Session cookie | Browser: `HttpOnly`, `Secure`, `SameSite=Lax` and a 30-minute idle timeout in prod | No |
+| Which sessions belong to which user | `SessionRegistryImpl` | No; `ActiveUserFilter` still checks restored sessions |
+| Session cookie | Browser: `HttpOnly`, `Secure`, `SameSite=Lax` and a 30-minute idle timeout in prod | Works again only if its session was saved |

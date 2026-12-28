@@ -53,6 +53,7 @@ public class AccountController {
             return "account/password";
         }
         userSessionService.expireOtherSessions(principal.getUsername(), request.getSession().getId());
+        userSessionService.refreshCurrentSession(user, request, response);
         trustedBrowserLoginHandler.remember(response, user.getId(), user.getPassword());
         redirectAttributes.addFlashAttribute("toastSuccess", "Password changed.");
         return "redirect:/";
