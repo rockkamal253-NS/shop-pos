@@ -9,6 +9,7 @@ import com.example.shoppos.product.ProductRepository;
 import com.example.shoppos.user.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ public class InventoryService {
     }
 
     /** Manual adjustment (receive / correction / damage) with a mandatory reason. */
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Product adjust(StockAdjustForm form, User user) {
         if (form.getQuantity() == null || form.getQuantity() < 1) {
@@ -74,6 +76,7 @@ public class InventoryService {
         movements.save(new StockMovement(product, type, delta, product.getStockQuantity(), reference, user, note));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Page<StockMovement> movements(Long productId, int page) {
         return movements.findByProductIdOrderByCreatedAtDesc(productId,

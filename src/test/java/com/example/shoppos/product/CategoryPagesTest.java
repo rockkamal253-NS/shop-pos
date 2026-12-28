@@ -7,14 +7,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +34,9 @@ class CategoryPagesTest {
 
     @Autowired
     private CategoryRepository categories;
+
+    @Autowired
+    private ProductRepository products;
 
     private Category drinks;
 
@@ -71,6 +78,34 @@ class CategoryPagesTest {
                 .contains("action=\"/categories\"", "class=\"field-error\"");
         assertThat(page(post(url).param("id", drinks.getId().toString()).param("name", "Page test snacks").with(csrf())))
                 .contains("action=\"" + url + "\"", "class=\"field-error\"");
+    }
+
+    @Test
+    void emptyCategoryCanBeDeleted() throws Exception {
+        delete(drinks.getId()).andExpect(redirectedUrl("/categories"))
+                .andExpect(flash().attribute("toastSuccess", "Category deleted."));
+        assertThat(categories.existsById(drinks.getId())).isFalse();
+    }
+
+    @Test
+    void categoryWithProductsIsKept() throws Exception {
+        products.saveAndFlush(new Product("Page test tea", "PAGE-1", "PAGE-1", drinks,
+                BigDecimal.ONE, BigDecimal.TEN, 5, 1, true));
+        delete(drinks.getId()).andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("toastError",
+                        "This category still has products. Move them to another category first."));
+        assertThat(categories.existsById(drinks.getId())).isTrue();
+    }
+
+    @Test
+    void unknownCategoryIsNotFound() throws Exception {
+        delete(-1L).andExpect(status().isNotFound());
+        mvc.perform(post("/categories/-1").param("name", "Page test none")
+                .with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isNotFound());
+    }
+
+    private ResultActions delete(Long id) throws Exception {
+        return mvc.perform(post("/categories/" + id + "/delete").with(user("admin").roles("ADMIN")).with(csrf()));
     }
 
     private String page(MockHttpServletRequestBuilder request) throws Exception {

@@ -66,10 +66,9 @@ class RestartTest {
     @Test
     void loginAndCartSurviveARestartButBlockedUsersDoNot() throws Exception {
         start();
-        UserAdminService admin = app.getBean(UserAdminService.class);
-        Long disabledLater = admin.createUser("kash1", "Cashier 1", PASSWORD, Role.CASHIER).getId();
-        Long resetLater = admin.createUser("kash2", "Cashier 2", PASSWORD, Role.CASHIER).getId();
-        admin.createUser("kash3", "Cashier 3", PASSWORD, Role.CASHIER);
+        Long disabledLater = createCashier("kash1");
+        Long resetLater = createCashier("kash2");
+        createCashier("kash3");
         Category category = app.getBean(CategoryRepository.class).save(new Category("Restart"));
         Product tea = app.getBean(ProductRepository.class).save(new Product("Restart Tea", "R1", "R1", category,
                 new BigDecimal("5.00"), new BigDecimal("10.00"), 9, 1, true));
@@ -86,24 +85,24 @@ class RestartTest {
         assertThat(sessionFile()).exists();
         start();
         assertThat(sessionFile()).doesNotExist();
-        admin = app.getBean(UserAdminService.class);
+        UserAdminService admin = app.getBean(UserAdminService.class);
 
         assertThat(withCart.get("/pos").body()).contains("Restart Tea", "1 item<");
         assertThat(ownChange.get("/pos").statusCode()).isEqualTo(200);
 
-        admin.setEnabled(null, disabledLater, false);
+        AsAdmin.run(() -> admin.setEnabled(null, disabledLater, false));
         assertThat(location(withCart.get("/pos"))).endsWith("/login?expired");
-        admin.setEnabled(null, disabledLater, true);
+        AsAdmin.run(() -> admin.setEnabled(null, disabledLater, true));
         assertThat(location(withCart.get("/pos"))).contains("/login");
 
-        admin.resetPassword(null, resetLater, "Osprey-1187-dd");
+        AsAdmin.run(() -> admin.resetPassword(null, resetLater, "Osprey-1187-dd"));
         assertThat(location(passwordReset.get("/pos"))).endsWith("/login?expired");
     }
 
     @Test
     void damagedSessionFileOnlySignsEveryoneOut() throws Exception {
         start();
-        app.getBean(UserAdminService.class).createUser("kash1", "Cashier 1", PASSWORD, Role.CASHIER);
+        createCashier("kash1");
         Browser old = new Browser().signIn("kash1", PASSWORD);
         app.close();
         Files.writeString(sessionFile(), "damaged");
@@ -112,6 +111,11 @@ class RestartTest {
 
         assertThat(location(old.get("/pos"))).contains("/login");
         assertThat(new Browser().signIn("kash1", PASSWORD).get("/pos").statusCode()).isEqualTo(200);
+    }
+
+    private Long createCashier(String username) {
+        UserAdminService admin = app.getBean(UserAdminService.class);
+        return AsAdmin.get(() -> admin.createUser(username, "Cashier " + username, PASSWORD, Role.CASHIER)).getId();
     }
 
     private static String location(HttpResponse<String> response) {

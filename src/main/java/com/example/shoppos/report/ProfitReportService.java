@@ -4,6 +4,7 @@ import com.example.shoppos.sale.SaleItemRepository;
 import com.example.shoppos.sale.SaleRepository;
 import com.example.shoppos.sale.SaleReturnRepository;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 public class ProfitReportService {
 
     private static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

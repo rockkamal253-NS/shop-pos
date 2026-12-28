@@ -5,6 +5,7 @@ import com.example.shoppos.product.ProductRepository;
 import com.example.shoppos.sale.SaleItemRepository;
 import com.example.shoppos.sale.SaleRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 public class DashboardService {
 
     private final SaleRepository sales;

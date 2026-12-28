@@ -7,14 +7,25 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import com.example.shoppos.common.web.LoginPage;
 import com.example.shoppos.user.ActiveUserFilter;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.TrustedBrowserLoginHandler;
@@ -72,7 +83,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s
                         .maximumSessions(-1)
                         .sessionRegistry(sessionRegistry)
-                        .expiredUrl("/login?expired"))
+                        .expiredSessionStrategy(e -> LoginPage.open(e.getRequest(), e.getResponse())))
+                .requestCache(cache -> cache.requestCache(pagesOnly()))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(loginPage())
+                        .accessDeniedHandler(expiredLoginOrForbidden()))
                 .formLogin(form -> form
                         .loginPage("/login")
                         .successHandler(loginSuccessHandler)
@@ -83,5 +98,43 @@ public class SecurityConfig {
                         .permitAll());
         http.addFilterBefore(new ActiveUserFilter(currentUser), AuthorizationFilter.class);
         return http.build();
+    }
+
+    /**
+     * After the login, the browser goes back to the page it asked for. Only a whole page may be remembered:
+     * not a part of the register that htmx loads, and not the tab icon.
+     */
+    private static RequestCache pagesOnly() {
+        RequestMatcher icon = PathPatternRequestMatcher.withDefaults().matcher("/favicon.*");
+        HttpSessionRequestCache cache = new HttpSessionRequestCache();
+        cache.setRequestMatcher(request -> HttpMethod.GET.matches(request.getMethod())
+                && !LoginPage.isHtmx(request) && !icon.matches(request));
+        return cache;
+    }
+
+    private static AuthenticationEntryPoint loginPage() {
+        AuthenticationEntryPoint normalPage = new LoginUrlAuthenticationEntryPoint("/login");
+        return (request, response, e) -> {
+            if (LoginPage.isHtmx(request)) {
+                LoginPage.open(request, response);
+            } else {
+                normalPage.commence(request, response, e);
+            }
+        };
+    }
+
+    /**
+     * The CSRF token lives in the session, so after the login has expired a POST fails on the token first.
+     * Nobody is signed in then, and the login page helps more than "access denied". Nothing is executed.
+     */
+    private static AccessDeniedHandler expiredLoginOrForbidden() {
+        AccessDeniedHandler forbidden = new AccessDeniedHandlerImpl();
+        return (request, response, e) -> {
+            if (e instanceof CsrfException && SecurityContextHolder.getContext().getAuthentication() == null) {
+                LoginPage.open(request, response);
+            } else {
+                forbidden.handle(request, response, e);
+            }
+        };
     }
 }

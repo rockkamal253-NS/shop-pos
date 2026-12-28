@@ -34,9 +34,20 @@ Creating, enabling or disabling a user and resetting a password are saved in the
 row, so none of them can happen without a record. Disabling an admin locks all admin rows first, so two admins
 who disable each other at the same moment cannot leave the shop without an admin.
 
-Defence in depth: `SaleService.voidSale` also carries `@PreAuthorize("hasRole('ADMIN')")`, so the void stays
-admin-only even if a URL rule is changed by mistake. `GlobalExceptionHandler` rethrows `AccessDeniedException`
+Defence in depth: the services check the role too, with `@PreAuthorize`. So an admin action stays admin-only even if
+a URL rule is changed by mistake or a new page is added without one. Products, categories, users, dashboard, reports,
+returns and the audit log are locked as a whole class; stock adjustments, the sales list and voiding are locked per
+method. Open to cashiers are only the product search and what the register needs. `AdminLockTest` fails when a new
+service method is neither locked nor listed there as open. `GlobalExceptionHandler` rethrows `AccessDeniedException`
 and `AuthenticationException`, so such a refusal becomes a proper 403 or login redirect, not a 500 page.
+
+### Expired login
+
+- A normal page redirects to `/login`; after the login the browser returns to the page it asked for.
+- An htmx request gets 401 with an `HX-Redirect` header, so the browser opens the login page as a page of its own
+  (`LoginPage`). Such a request is never remembered, because it loads only a part of a page.
+- The CSRF token is in the session, so a POST after the expiry fails on the token. When nobody is signed in, it leads
+  to the login page too. A signed-in user with a wrong token still gets 403. Nothing is executed in either case.
 
 ## Passwords
 
@@ -140,11 +151,14 @@ flowchart TD
     friendly -- no --> back["Redirect back with the error toast"]
     kind -- "NotFoundException - unknown id,<br/>missing static file" --> nf["404 page"]
     kind -- "AccessDenied / Authentication" --> sec["Rethrown: 403 page or login redirect"]
+    kind -- "missing or unreadable value,<br/>wrong HTTP method" --> wrong["4xx page (400, 405, 415)"]
     kind -- "anything else" --> err["Logged, generic 500 page"]
 ```
 
 - **Redirect back** uses the `Referer` header only when it points to this same host and is a normal path;
   anything else (another site, `//evil.com`, `/\evil.com`) goes to `/`. This prevents an open redirect.
+- A `DataIntegrityViolationException` with SQL state 23505 says that another record already uses the value; any other
+  one says that the record is referenced by other data.
 - An unknown id on any screen (product, category, stock history, sale) shows the 404 page
   (`GlobalExceptionHandler.handleNotFound`, covered by `NotFoundPagesTest`).
 - In prod, error responses never include stack traces, exception messages or binding errors.

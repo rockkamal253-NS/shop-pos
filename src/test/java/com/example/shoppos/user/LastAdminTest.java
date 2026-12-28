@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.AsAdmin;
 import com.example.shoppos.common.web.BusinessRuleException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,9 +62,9 @@ class LastAdminTest {
     void secondChangeWaitsForTheFirstAndIsRefused() throws Exception {
         try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
             Future<?> second = new TransactionTemplate(transactions).execute(tx -> {
-                service.setEnabled(a.getId(), b.getId(), false);
+                AsAdmin.run(() -> service.setEnabled(a.getId(), b.getId(), false));
                 users.flush();
-                Future<?> f = pool.submit(() -> service.setEnabled(b.getId(), a.getId(), false));
+                Future<?> f = pool.submit(() -> AsAdmin.run(() -> service.setEnabled(b.getId(), a.getId(), false)));
                 // The first change is not committed yet, so the second one has to wait.
                 assertThatThrownBy(() -> f.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
                 return f;

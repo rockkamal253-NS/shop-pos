@@ -1,5 +1,6 @@
 package com.example.shoppos.product;
 
+import com.example.shoppos.AsAdmin;
 import com.example.shoppos.inventory.StockMovementRepository;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
@@ -107,7 +108,7 @@ class ProductEditFlowTest {
         form.setLowStockThreshold(3);
         form.setActive(true);
 
-        Product created = productService.create(form, admin);
+        Product created = AsAdmin.get(() -> productService.create(form, admin));
         createdProductIds.add(created.getId());
         return created;
     }
