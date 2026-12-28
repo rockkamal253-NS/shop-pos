@@ -32,6 +32,11 @@ public class UserAdminService {
         return users.findAll(Sort.by(Sort.Direction.ASC, "id"));
     }
 
+    @Transactional(readOnly = true)
+    public List<User> listCashiers() {
+        return users.findByRoleOrderByIdAsc(Role.CASHIER);
+    }
+
     @Transactional
     public User createUser(String username, String displayName, String rawPassword, Role role) {
         String trimmedUsername = username != null ? username.trim() : "";

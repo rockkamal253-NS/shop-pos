@@ -4,8 +4,8 @@ import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
+import com.example.shoppos.user.UserAdminService;
 import com.example.shoppos.user.UserPrincipal;
-import com.example.shoppos.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class SaleControllerTest {
     private SaleService saleService;
 
     @Mock
-    private UserRepository userRepository;
+    private UserAdminService userAdminService;
 
     @Mock
     private CurrentUserService currentUserService;
@@ -42,7 +42,7 @@ class SaleControllerTest {
 
     @BeforeEach
     void setUp() {
-        SaleController controller = new SaleController(saleService, userRepository, currentUserService);
+        SaleController controller = new SaleController(saleService, userAdminService, currentUserService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
