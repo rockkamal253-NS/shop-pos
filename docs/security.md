@@ -77,16 +77,41 @@ The full state machine is in [flows.md](flows.md#failed-logins-for-one-username)
 | Cookie (prod) | `HttpOnly`, `Secure` (unless `SESSION_COOKIE_SECURE=false`), `SameSite=Lax` |
 | Sessions per user | unlimited (`maximumSessions(-1)`), but all are tracked in a `SessionRegistry` |
 | Expired session lands on | `/login?expired` (the login page shows no special message for it) |
+| Sessions in a file | off by default; see [Keeping logins over a restart](#keeping-logins-over-a-restart) |
+
+On every page, `user/ActiveUserFilter.java` checks that the account still exists, is enabled, and has the same
+password hash and role as at the login. If not, the session ends at once. This also covers sessions that were
+restored after a restart, which the `SessionRegistry` does not know. The cost is one small query per page;
+static files need none.
 
 Sessions are ended on purpose when:
 
 | Event | Sessions ended |
 |---|---|
-| User changes own password | all of that user's **other** sessions, the current one stays |
+| User changes own password | all of that user's **other** sessions; the current one stays and gets the new password hash |
 | Admin resets a user's password | **all** of that user's sessions, after the database commit |
 | Admin disables a user | **all** of that user's sessions, after the database commit |
 
+| The account is disabled or deleted, or its password or role changes, in any other way | all of that user's sessions, at their next page |
+
 Waiting for the commit means a rolled-back change never signs anyone out.
+
+### Keeping logins over a restart
+
+By default a restart signs everyone out and empties the carts. The app can save the sessions to a file when it
+stops and read them back when it starts:
+
+1. Create a folder that only the app's user can open, **before** the first start:
+   `install -d -m 700 -o shoppos -g shoppos /var/lib/shoppos/sessions`
+2. Set `SESSION_PERSISTENT=true` and `SESSION_STORE_DIR=/var/lib/shoppos/sessions`.
+3. Never put this folder into backups or Git. The file holds live logins and password hashes, and a person who
+   can **change** it could run code inside the app.
+4. Stop the app normally (`systemctl stop`). After a crash or a power cut there is no file: everyone signs in
+   again and carts are empty. Saved sales are never affected.
+
+A restart does not extend the 30-minute limit, because the time of the last click is saved too. If the file is
+damaged, or an update changed the session classes, everyone signs in again; the app still starts. Login
+lockouts are not saved.
 
 ## Browser protections
 
@@ -173,6 +198,6 @@ The admin-password checks run only when the admin user does not exist yet.
 
 ## Known limits
 
-- One app instance only: carts, login counters and the session registry are in memory.
+- One app instance only: carts, login counters and the session registry are in memory. The session file does not change that.
 - No two-factor login.
 - HTTPS is expected from a reverse proxy in front of the app (`forward-headers-strategy: framework`).

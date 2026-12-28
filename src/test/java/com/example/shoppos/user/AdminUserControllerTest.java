@@ -194,6 +194,13 @@ class AdminUserControllerTest {
     @Test
     void adminPostEnabledFalse_disablesCashierAndCashierCannotDisable() throws Exception {
         mvc.perform(post("/admin/users/{id}/enabled", cashier.getId())
+                        .with(user(new UserPrincipal(cashier)))
+                        .with(csrf())
+                        .header("Referer", "/admin/users")
+                        .param("enabled", "true"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/admin/users/{id}/enabled", cashier.getId())
                         .with(user(new UserPrincipal(admin)))
                         .with(csrf())
                         .header("Referer", "/admin/users")
@@ -211,7 +218,10 @@ class AdminUserControllerTest {
                         .with(csrf())
                         .header("Referer", "/admin/users")
                         .param("enabled", "true"))
-                .andExpect(status().isForbidden());
+                .andExpect(redirectedUrl("/login?expired"));
+
+        users.flush();
+        assertFalse(users.findById(cashier.getId()).orElseThrow().isEnabled());
     }
 
     @Test

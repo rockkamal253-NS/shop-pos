@@ -12,8 +12,11 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
+import com.example.shoppos.user.ActiveUserFilter;
+import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.TrustedBrowserLoginHandler;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -51,7 +54,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            SessionRegistry sessionRegistry,
-                                           TrustedBrowserLoginHandler loginSuccessHandler) throws Exception {
+                                           TrustedBrowserLoginHandler loginSuccessHandler,
+                                           CurrentUserService currentUser) throws Exception {
         http
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
@@ -77,6 +81,7 @@ public class SecurityConfig {
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/login?logout")
                         .permitAll());
+        http.addFilterBefore(new ActiveUserFilter(currentUser), AuthorizationFilter.class);
         return http.build();
     }
 }

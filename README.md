@@ -23,9 +23,9 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 ## Deploying to production
 
 1. Profile: set `SPRING_PROFILES_ACTIVE=prod`. The app refuses to start without a profile.
-2. Environment variables: `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD` (required, must not be `admin123`) and optionally `APP_ADMIN_USERNAME`. `SESSION_COOKIE_SECURE` defaults to `true`; set it to `false` only for a plain-HTTP local test.
+2. Environment variables: `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD` (required, must not be `admin123`) and optionally `APP_ADMIN_USERNAME`. `SESSION_COOKIE_SECURE` defaults to `true`; set it to `false` only for a plain-HTTP local test. `SESSION_PERSISTENT` and `SESSION_STORE_DIR` keep logins and carts over a restart; make the folder private first, see [docs/security.md](docs/security.md#keeping-logins-over-a-restart).
 3. HTTPS: the app does not terminate TLS. Put it behind a reverse proxy (nginx, Caddy, ...) that terminates HTTPS, sends `X-Forwarded-Proto` and `X-Forwarded-Host`, overwrites any `X-Forwarded-*` headers sent by clients and adds HSTS. Do not expose the app port directly to the network.
-4. One instance only: carts and login lockouts live in memory. Do not run two copies. A restart logs everybody out, empties the carts and resets the login lockouts.
+4. One instance only: carts and login lockouts live in memory. Do not run two copies. A restart resets the login lockouts. It also logs everybody out and empties the carts, unless `SESSION_PERSISTENT=true` and the app was stopped normally.
 5. Backups: run `scripts/backup.sh` nightly and test restores with `scripts/restore-check.sh`, copying both files off the server. See [docs/backup.md](docs/backup.md).
 6. Database: Flyway creates and updates the schema on startup. Never edit an applied migration; add a new `V<n>__name.sql`.
 7. Logs: watch for `Login failure limit reached for user ...` (5 failures: a cashier is locked, an admin throttled), `Possible guessing against user ...` (more than 100 failed logins in a window), `Expired N session(s) for user ...` (a user was cut off) and `Admin action: ...` (user created, password reset, user enabled or disabled).

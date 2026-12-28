@@ -265,7 +265,7 @@ stateDiagram-v2
     Open --> Empty: remove last line or clear cart
     Open --> Open: checkout refused - rule error, cart kept
     Open --> Empty: checkout succeeded - cart cleared
-    Open --> [*]: sign out, 30 min idle, or app restart - cart lost
+    Open --> [*]: sign out, 30 min idle, or app restart without saved sessions - cart lost
     Empty --> [*]: session ends
 ```
 

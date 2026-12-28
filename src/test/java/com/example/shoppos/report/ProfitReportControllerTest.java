@@ -3,12 +3,14 @@ package com.example.shoppos.report;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import com.example.shoppos.user.UserPrincipal;
+import com.example.shoppos.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -22,14 +24,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Transactional
 class ProfitReportControllerTest {
 
     @Autowired
     private MockMvc mvc;
 
-    private static UserPrincipal principal(Role role) {
+    @Autowired
+    private UserRepository users;
+
+    private UserPrincipal principal(Role role) {
         User u = new User("test_" + role.name().toLowerCase(), "hash", "Test " + role.name(), role);
-        return new UserPrincipal(u);
+        return new UserPrincipal(users.save(u));
     }
 
     @Test
