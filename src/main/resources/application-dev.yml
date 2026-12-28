@@ -9,6 +9,11 @@ spring:
       ddl-auto: validate
   thymeleaf:
     cache: false
+  web:
+    resources:
+      chain:
+        # A changed CSS or JS file is seen without a restart.
+        cache: false
 
 app:
   max-cashier-discount-percent: 100

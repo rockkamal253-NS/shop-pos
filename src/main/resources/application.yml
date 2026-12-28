@@ -5,6 +5,24 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  web:
+    resources:
+      # Browsers keep CSS, JS and fonts for a year. The file name contains a hash of the content,
+      # so a changed file gets a new address and an update is seen at once.
+      cache:
+        cachecontrol:
+          max-age: 365d
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /css/**,/js/**,/vendor/**,/fonts/**,/favicon*.svg
+
+server:
+  compression:
+    enabled: true
+    # Only public files. Pages are not compressed, because they contain secrets such as the CSRF token.
+    mime-types: text/css,text/javascript,application/javascript
 
 app:
   # Single source of truth for money display. All amounts are BigDecimal scale 2.

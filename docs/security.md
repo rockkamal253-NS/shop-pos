@@ -9,7 +9,7 @@ Rules are checked top to bottom; the first match wins.
 
 ```mermaid
 flowchart TD
-    req["Incoming request"] --> pub{"/css/** /js/** /vendor/** /fonts/**<br/>/login /error ?"}
+    req["Incoming request"] --> pub{"/css/** /js/** /vendor/** /fonts/** /favicon*.svg<br/>/login /error ?"}
     pub -- yes --> allow["Allowed, no sign-in"]
     pub -- no --> auth{"Signed in?"}
     auth -- no --> login["Redirect to /login"]
@@ -121,7 +121,9 @@ lockouts are not saved.
 | Content Security Policy | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
 | No inline code | No inline scripts or styles anywhere, which the CSP above enforces. htmx's own injected style is turned off (`includeIndicatorStyles:false` in the `htmx-config` meta tag). |
 | Clickjacking | `frame-ancestors 'none'` plus Spring Security's default `X-Frame-Options: DENY` |
-| Other default headers | `X-Content-Type-Options: nosniff`, cache control on pages |
+| Other default headers | `X-Content-Type-Options: nosniff` |
+| Browser cache | Pages are never kept (`Cache-Control: no-store`), because they show private data. CSS, JS, fonts and the tab icon are public: browsers keep them for a year, and their names contain a hash of the content, so a changed file gets a new address. |
+| Compression | Only CSS and JS. Pages are not compressed, because they contain secrets such as the CSRF token, and the size of a compressed page can give hints about them (BREACH attack). |
 | Output escaping | Thymeleaf `th:text` escapes everything by default |
 
 ## Errors
