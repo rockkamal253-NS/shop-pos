@@ -111,6 +111,7 @@ flowchart TB
 | Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
 | Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
 | JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
+| Static files | Browsers keep them for a year. `StaticLinkFilter` writes the content hash into the links: `/css/app.css` becomes `/css/app-<hash>.css` |
 | Font | Inter, self-hosted |
 
 No inline scripts, event handlers or styles exist in any template (a test enforces this), which is what

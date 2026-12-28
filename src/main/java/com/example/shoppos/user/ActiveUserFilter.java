@@ -22,7 +22,8 @@ public class ActiveUserFilter extends OncePerRequestFilter {
 
     /** These need no user, so they cost no database query. */
     private static final RequestMatcher PUBLIC_FILES = new OrRequestMatcher(
-            path("/css/**"), path("/js/**"), path("/vendor/**"), path("/fonts/**"));
+            path("/css/**"), path("/js/**"), path("/vendor/**"), path("/fonts/**"),
+            path("/favicon*.svg"));
 
     private final CurrentUserService currentUser;
 
