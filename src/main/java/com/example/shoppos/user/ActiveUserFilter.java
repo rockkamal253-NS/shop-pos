@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.common.web.LoginPage;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,7 +44,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
         if (authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal
                 && !currentUser.isStillValid(principal)) {
             new SecurityContextLogoutHandler().logout(request, response, authentication);
-            response.sendRedirect(request.getContextPath() + "/login?expired");
+            LoginPage.open(request, response);
             return;
         }
         chain.doFilter(request, response);

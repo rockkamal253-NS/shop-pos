@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -244,6 +245,20 @@ class SaleReturnControllerTest {
                         .with(user(adminPrincipal)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Return")));
+    }
+
+    @Test
+    void returnPageShowsEveryItemWithItsSoldQuantity() throws Exception {
+        Sale sale = createCashMainSale();
+        String html = mockMvc.perform(get("/sales/" + sale.getId() + "/return").with(user(adminPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sale/return"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html.trim()).endsWith("</html>");
+        assertThat(html).contains("action=\"/sales/" + sale.getId() + "/return\"", "Tea", "Cup",
+                "name=\"version\"", "name=\"reason\"", "name=\"lines[0].quantity\"", "name=\"lines[1].quantity\"",
+                "name=\"lines[1].restock\"", "Save return");
     }
 
     @Test

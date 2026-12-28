@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 public class ProductService {
 
     public static final int PAGE_SIZE = 20;
@@ -48,6 +50,8 @@ public class ProductService {
         this.auditService = auditService;
     }
 
+    /** Cashiers see the product list too; the page hides the cost prices from them. */
+    @PreAuthorize("hasAnyRole('ADMIN', 'CASHIER')")
     @Transactional(readOnly = true)
     public Page<Product> search(String query, int page) {
         String q = (query == null || query.isBlank()) ? null : query.trim();

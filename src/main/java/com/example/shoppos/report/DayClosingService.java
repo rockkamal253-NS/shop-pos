@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 public class DayClosingService {
 
     private static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -97,7 +98,6 @@ public class DayClosingService {
         );
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public DayClosing close(LocalDate date, BigDecimal openingFloat, BigDecimal countedCash, User admin) {
         LocalDate today = LocalDate.now(clock);

@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.AsAdmin;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -296,7 +297,7 @@ class LoginThrottlingIntegrationTest {
         }
         assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isTrue();
 
-        userAdminService.resetPassword(admin.getId(), cashier.getId(), newPassword);
+        AsAdmin.run(() -> userAdminService.resetPassword(admin.getId(), cashier.getId(), newPassword));
         assertThat(loginAttemptService.isLocked(username, Role.CASHIER)).isFalse();
 
         mvc.perform(post("/login")

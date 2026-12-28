@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -20,6 +21,7 @@ import static org.mockito.Mockito.doThrow;
 /** A user change and its audit row are saved together: when the row cannot be written, nothing changes. */
 @SpringBootTest
 @ActiveProfiles("test")
+@WithMockUser(roles = "ADMIN")
 class UserChangesAuditTest {
 
     private static final String PASSWORD = "Osprey-1187-dd";

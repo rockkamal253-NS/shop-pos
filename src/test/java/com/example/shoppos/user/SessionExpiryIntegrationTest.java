@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.AsAdmin;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +74,7 @@ class SessionExpiryIntegrationTest {
         mvc.perform(get("/pos").session(session))
                 .andExpect(status().isOk());
 
-        userAdminService.setEnabled(admin.getId(), cashier.getId(), false);
+        AsAdmin.run(() -> userAdminService.setEnabled(admin.getId(), cashier.getId(), false));
 
         mvc.perform(get("/pos").session(session))
                 .andExpect(status().is3xxRedirection())
@@ -95,7 +96,7 @@ class SessionExpiryIntegrationTest {
         mvc.perform(get("/pos").session(session))
                 .andExpect(status().isOk());
 
-        userAdminService.resetPassword(admin.getId(), cashier.getId(), "NewPassword123");
+        AsAdmin.run(() -> userAdminService.resetPassword(admin.getId(), cashier.getId(), "NewPassword123"));
 
         mvc.perform(get("/pos").session(session))
                 .andExpect(status().is3xxRedirection())
@@ -126,7 +127,7 @@ class SessionExpiryIntegrationTest {
         mvc.perform(get("/pos").session(session2))
                 .andExpect(status().isOk());
 
-        userAdminService.setEnabled(admin.getId(), cashier1.getId(), false);
+        AsAdmin.run(() -> userAdminService.setEnabled(admin.getId(), cashier1.getId(), false));
 
         mvc.perform(get("/pos").session(session1))
                 .andExpect(status().is3xxRedirection())

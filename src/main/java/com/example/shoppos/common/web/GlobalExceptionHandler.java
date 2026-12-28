@@ -11,8 +11,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -21,17 +27,21 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
+import java.sql.SQLException;
 
 /**
  * Global fallback handling: turns constraint conflicts, rule violations and
  * concurrent-edit conflicts into friendly redirect toasts, and everything
- * unexpected into the styled 500 page. {@link NotFoundException} and missing
- * static files render the styled 404 page.
+ * unexpected into the styled 500 page. A wrong request gets the styled 4xx page,
+ * and {@link NotFoundException} and missing static files the styled 404 page.
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** The standard SQL code for "this value must be unique", the same in H2 and PostgreSQL. */
+    private static final String UNIQUE_VIOLATION = "23505";
 
     /**
      * @ModelAttribute methods do not run for exception handlers, so the error pages
@@ -42,8 +52,21 @@ public class GlobalExceptionHandler {
     private CurrentUserAdvice currentUserAdvice;
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public Object handleDataIntegrity(HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
-        return friendlyError("This record is referenced by other data and cannot be changed or removed.", request, response, ra);
+    public Object handleDataIntegrity(DataIntegrityViolationException e, HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
+        String message = isDuplicate(e)
+                ? "Another record already uses this value. Please choose a different one."
+                : "This record is referenced by other data and cannot be changed or removed.";
+        return friendlyError(message, request, response, ra);
+    }
+
+    /** Two people can save the same value at the same moment; then only the database notices it. */
+    private static boolean isDuplicate(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && UNIQUE_VIOLATION.equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(BusinessRuleException.class)
@@ -63,7 +86,7 @@ public class GlobalExceptionHandler {
     }
 
     private Object friendlyError(String message, HttpServletRequest request, HttpServletResponse response, RedirectAttributes ra) {
-        if (isHtmx(request)) {
+        if (LoginPage.isHtmx(request)) {
             response.setHeader("HX-Reswap", "none");
             Toasts.send(response, message, "error");
             return ResponseEntity.ok().build();
@@ -98,6 +121,25 @@ public class GlobalExceptionHandler {
         throw e;
     }
 
+    /**
+     * The request itself is wrong: a value is missing or unreadable, or the address does not accept this
+     * method. That is a 4xx answer, not a server error, so it does not fill the log with stack traces.
+     */
+    @ExceptionHandler({ServletRequestBindingException.class, BindException.class,
+            HttpRequestMethodNotSupportedException.class, HttpMediaTypeException.class})
+    public String handleWrongRequest(Exception e, HttpServletRequest request, HttpServletResponse response, Model model) {
+        log.debug("Wrong request to {}", request.getRequestURI(), e);
+        HttpStatusCode status = HttpStatus.BAD_REQUEST;
+        if (e instanceof ErrorResponse error) {
+            status = error.getStatusCode();
+            error.getHeaders().forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
+        }
+        response.setStatus(status.value());
+        model.addAttribute("status", status.value());
+        addPageChrome(model, request);
+        return "error/4xx";
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public String handleUnexpected(Exception e, HttpServletRequest request, Model model) {
@@ -113,10 +155,6 @@ public class GlobalExceptionHandler {
         } else {
             model.addAttribute("currentPath", request.getRequestURI());
         }
-    }
-
-    private boolean isHtmx(HttpServletRequest request) {
-        return "true".equalsIgnoreCase(request.getHeader("HX-Request"));
     }
 
     private String redirectBack(HttpServletRequest request) {

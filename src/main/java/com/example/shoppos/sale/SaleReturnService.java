@@ -31,6 +31,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 public class SaleReturnService {
 
     static final String STALE_SALE_MESSAGE =
@@ -87,7 +88,6 @@ public class SaleReturnService {
         return today.isAfter(saleDate.plusDays(returnWindowDays));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SaleReturn returnItems(Long saleId, SaleReturnForm form, User admin) {
         Sale sale = sales.findForUpdateById(saleId)
