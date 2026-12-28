@@ -10,13 +10,13 @@
         result(s) for &ldquo;<span th:text="${q}"></span>&rdquo;
     </p>
 
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3" th:if="${!results.isEmpty()}">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]" th:if="${!results.isEmpty()}">
         <div class="card flex flex-col p-3" th:each="p : ${results}">
             <div class="min-w-0 flex-1">
-                <p class="truncate font-medium text-slate-800" th:text="${p.name}">Name</p>
-                <p class="mt-0.5 truncate text-xs text-slate-400" th:text="${p.sku} + ' &middot; ' + ${p.category.name}">SKU</p>
+                <p class="break-words font-medium text-slate-800" th:text="${p.name}">Name</p>
+                <p class="mt-0.5 break-words text-xs text-slate-400" th:text="${p.sku} + ' &middot; ' + ${p.category.name}">SKU</p>
             </div>
-            <div class="mt-2.5 flex items-center justify-between gap-2">
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <span class="text-base font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(p.sellPrice)}">0.00</span>
                 <span th:if="${p.isOutOfStock()}" class="badge badge-danger">Out</span>
                 <span th:unless="${p.isOutOfStock()}" class="badge badge-neutral tabular-nums"
@@ -28,7 +28,7 @@
                 <svg th:replace="~{fragments/icons :: plus('h-4 w-4')}"></svg>
                 Add
             </button>
-            <button th:if="${p.isOutOfStock()}" disabled class="btn btn-secondary mt-3 h-11">Out of stock</button>
+            <button th:if="${p.isOutOfStock()}" disabled class="btn btn-secondary mt-3 h-11 px-2">Out of stock</button>
             <button th:if="${!p.active}" disabled class="btn btn-secondary mt-3 h-11">Inactive</button>
         </div>
     </div>
@@ -76,7 +76,7 @@
             <div th:each="line : ${cart.lines}" class="rounded-md border border-slate-200 p-2.5">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="truncate text-sm font-medium text-slate-800" th:text="${line.product.name}">Name</p>
+                        <p class="break-words text-sm font-medium text-slate-800" th:text="${line.product.name}">Name</p>
                         <p class="mt-0.5 text-xs text-slate-400 tabular-nums"
                            th:text="${@fmt.money(line.unitPrice)} + ' each'">0.00</p>
                     </div>
