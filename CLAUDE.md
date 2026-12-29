@@ -9,7 +9,8 @@ See README.md for running, deploying and the project layout.
 @DB-RULES.md
 
 Where these rules say "task" or "Files in scope" and there is no TASK file, read: the user's request and
-the files it needs. Ask before touching anything beyond that.
+the files it needs. If the requested change needs another file, edit it and name it in the report; this
+replaces "STOP and report" in WORKING-PRINCIPLES.md, section 3. Ask first if it goes beyond the request.
 
 `RULES.md` and `AWAY-MODE.md` are written for the Antigravity agent (Turbo mode) and stay in force for it;
 their workflow and mode settings just do not apply to Claude Code. These limits from them do:
