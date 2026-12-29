@@ -3,9 +3,9 @@
       th:replace="~{fragments/layout :: layout('Adjust stock', ~{::#page-content})}">
 <head><title>Adjust stock</title></head>
 <body>
-<div id="page-content" class="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_280px]">
+<div id="page-content" class="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]">
 
-    <div>
+    <div class="min-w-0">
         <div class="mb-4">
             <a th:href="@{/products}" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
                 <svg th:replace="~{fragments/icons :: arrow-left('h-4 w-4')}"></svg>
@@ -13,14 +13,17 @@
             </a>
         </div>
 
-        <div th:if="${selected}" class="card mb-4 flex items-center justify-between px-4 py-3">
-            <div>
+        <div th:if="${selected}" class="card mb-4 flex items-center justify-between gap-4 px-4 py-3">
+            <div class="min-w-0 break-words">
                 <p class="font-medium text-slate-800" th:text="${selected.name}">Product</p>
                 <p class="text-xs text-slate-400" th:text="${selected.sku} + ' &middot; ' + ${selected.barcode}">SKU</p>
             </div>
-            <div class="text-right">
-                <p class="text-xs text-slate-500">Current stock</p>
-                <p class="text-base font-semibold tabular-nums text-slate-800" th:text="${selected.stockQuantity}">0</p>
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <p class="text-xs text-slate-500">Current stock</p>
+                    <p class="text-base font-semibold tabular-nums text-slate-800" th:text="${selected.stockQuantity}">0</p>
+                </div>
+                <a th:href="@{/inventory/adjust}" class="btn btn-secondary btn-sm shrink-0">Change</a>
             </div>
         </div>
 
@@ -30,20 +33,62 @@
             <span th:text="${adjustError}">Error</span>
         </div>
 
-        <form th:action="@{/inventory/adjust}" method="post" th:object="${form}" class="card p-6">
-            <div class="grid gap-5">
-                <div th:unless="${selected}">
-                    <label class="label" th:for="productId">Product</label>
-                    <select class="input" th:field="*{productId}"
-                            th:classappend="${#fields.hasErrors('productId')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
-                        <option value="">Select a product&hellip;</option>
-                        <option th:each="p : ${products}" th:value="${p.id}"
-                                th:text="${p.name + ' (' + p.sku + ')'}"></option>
-                    </select>
-                    <span class="field-error" th:if="${#fields.hasErrors('productId')}" th:errors="*{productId}"></span>
-                </div>
+        <div th:unless="${selected}">
+            <form th:action="@{/inventory/adjust}" method="get" class="relative mb-2" role="search">
+                <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                    <svg th:replace="~{fragments/icons :: barcode('h-5 w-5')}"></svg>
+                </span>
+                <input id="product-search" type="text" name="q" th:value="${q}" maxlength="100"
+                       aria-label="Scan barcode or search the product" autocomplete="off" autofocus
+                       class="input h-12 pl-11 text-base" placeholder="Scan barcode or search the product&hellip;"
+                       th:attr="hx-get=@{/inventory/adjust}" hx-trigger="input changed delay:300ms"
+                       hx-select="#product-results" hx-target="#product-results" hx-swap="outerHTML">
+            </form>
+            <span class="field-error" th:if="${#fields.hasErrors('form.productId')}"
+                  th:errors="${form.productId}">Choose a product.</span>
 
-                <input type="hidden" th:field="*{productId}" th:if="${selected}">
+            <div id="product-results">
+                <p class="mb-4 text-xs text-slate-400" th:if="${results.hasContent()}">
+                    <span th:if="${results.totalElements > results.numberOfElements}"
+                          th:text="'First ' + ${results.numberOfElements} + ' of ' + ${results.totalElements} + ' products. Type to find another one.'">First 20 of 100 products.</span>
+                    <span th:unless="${results.totalElements > results.numberOfElements}">Choose the product to adjust.</span>
+                </p>
+                <div class="table-wrap" th:if="${results.hasContent()}">
+                    <table class="data">
+                        <thead>
+                        <tr>
+                            <th class="th">Product</th>
+                            <th class="th num">Stock</th>
+                            <th class="th pl-2 pr-2"><span class="sr-only">Choose</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="row-hover" th:each="p : ${results.content}">
+                            <td class="td">
+                                <span class="block font-medium text-slate-800" th:text="${p.name}">Name</span>
+                                <span class="block text-xs text-slate-400" th:text="${p.sku} + ' &middot; ' + ${p.barcode}">SKU</span>
+                                <span th:if="${!p.active}" class="badge badge-neutral">Inactive</span>
+                            </td>
+                            <td class="td num font-medium tabular-nums" th:text="${p.stockQuantity}">0</td>
+                            <td class="td num pl-2 pr-2">
+                                <a th:href="@{/inventory/adjust(productId=${p.id})}" class="btn btn-secondary btn-sm"
+                                   th:aria-label="${'Choose ' + p.name}">Choose</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card flex flex-col items-center gap-1.5 px-4 py-12 text-center" th:unless="${results.hasContent()}">
+                    <svg th:replace="~{fragments/icons :: search('h-7 w-7 text-slate-300')}"></svg>
+                    <p class="font-medium text-slate-700">No products found</p>
+                    <p class="text-xs text-slate-400">Try a different name, SKU or barcode.</p>
+                </div>
+            </div>
+        </div>
+
+        <form th:if="${selected}" th:action="@{/inventory/adjust}" method="post" th:object="${form}" class="card p-6">
+            <div class="grid gap-5">
+                <input type="hidden" th:field="*{productId}">
 
                 <div>
                     <span class="label">Adjustment type</span>

@@ -14,9 +14,12 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Optional;
 
 @Controller
 @RequestMapping("/inventory")
@@ -33,13 +36,20 @@ public class InventoryController {
     }
 
     @GetMapping("/adjust")
-    public String adjustForm(@RequestParam(required = false) Long productId, Model model) {
-        model.addAttribute("form", new StockAdjustForm());
-        addProduct(productId, model);
-        if (productId != null) {
-            StockAdjustForm form = new StockAdjustForm();
-            form.setProductId(productId);
-            model.addAttribute("form", form);
+    public String adjustForm(@RequestParam(required = false) Long productId,
+                             @RequestParam(required = false) String q,
+                             @RequestHeader(name = "HX-Request", required = false) boolean whileTyping,
+                             Model model) {
+        StockAdjustForm form = new StockAdjustForm();
+        form.setProductId(productId);
+        model.addAttribute("form", form);
+        Page<Product> results = addProduct(productId, q, model);
+        // Enter, or a scanned barcode, opens the product at once when it is clear which one is meant.
+        if (results != null && !whileTyping && q != null && !q.isBlank()) {
+            Optional<Product> meant = clearMatch(results, q.trim());
+            if (meant.isPresent()) {
+                return "redirect:/inventory/adjust?productId=" + meant.get().getId();
+            }
         }
         return "inventory/adjust";
     }
@@ -51,7 +61,7 @@ public class InventoryController {
                          Model model,
                          RedirectAttributes ra) {
         if (binding.hasErrors()) {
-            addProduct(form.getProductId(), model);
+            addProduct(form.getProductId(), null, model);
             return "inventory/adjust";
         }
         try {
@@ -61,18 +71,31 @@ public class InventoryController {
             return "redirect:/inventory/movements?productId=" + product.getId();
         } catch (BusinessRuleException e) {
             model.addAttribute("adjustError", e.getMessage());
-            addProduct(form.getProductId(), model);
+            addProduct(form.getProductId(), null, model);
             return "inventory/adjust";
         }
     }
 
-    /** The chosen product, or the list to choose from. The list can be long, so it is loaded only when shown. */
-    private void addProduct(Long productId, Model model) {
+    /** Adds the chosen product. Without one, adds and returns the first products that match the search. */
+    private Page<Product> addProduct(Long productId, String q, Model model) {
         Product selected = productId != null ? products.find(productId).orElse(null) : null;
         model.addAttribute("selected", selected);
-        if (selected == null) {
-            model.addAttribute("products", products.listAll());
+        if (selected != null) {
+            return null;
         }
+        Page<Product> results = products.search(q, 0);
+        model.addAttribute("q", q);
+        model.addAttribute("results", results);
+        return results;
+    }
+
+    private static Optional<Product> clearMatch(Page<Product> results, String q) {
+        if (results.getTotalElements() == 1) {
+            return results.stream().findFirst();
+        }
+        return results.stream()
+                .filter(p -> p.getBarcode().equalsIgnoreCase(q) || p.getSku().equalsIgnoreCase(q))
+                .findFirst();
     }
 
     @GetMapping("/movements")
