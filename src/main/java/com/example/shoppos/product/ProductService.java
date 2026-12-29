@@ -36,7 +36,7 @@ public class ProductService {
     private final CategoryRepository categories;
     private final InventoryService inventory;
     private final SaleItemRepository saleItems;
-    private final com.example.shoppos.inventory.StockMovementRepository movements;
+    private final StockMovementRepository movements;
     private final AuditService auditService;
 
     public ProductService(ProductRepository products, CategoryRepository categories,

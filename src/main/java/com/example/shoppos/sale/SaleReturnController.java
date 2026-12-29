@@ -2,23 +2,17 @@ package com.example.shoppos.sale;
 
 import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
-import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.user.CurrentUserService;
-import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import com.example.shoppos.user.UserPrincipal;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
@@ -133,24 +127,5 @@ public class SaleReturnController {
             return "Return saved. Refund " + amount + " to the customer's card on the card machine.";
         }
         return "Return saved. Give the customer " + amount + " in cash.";
-    }
-
-    @ExceptionHandler(NotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public String handleNotFound(HttpServletRequest request,
-                                 @AuthenticationPrincipal UserPrincipal principal,
-                                 Model model) {
-        if (request != null) {
-            model.addAttribute("currentPath", request.getRequestURI());
-        }
-        if (principal != null) {
-            model.addAttribute("currentUserId", principal.getId());
-            model.addAttribute("currentUserName", principal.getDisplayName());
-            model.addAttribute("currentUserRole", principal.getRole().name());
-            model.addAttribute("isAdmin", principal.getRole() == Role.ADMIN);
-        } else {
-            model.addAttribute("isAdmin", false);
-        }
-        return "error/404";
     }
 }
