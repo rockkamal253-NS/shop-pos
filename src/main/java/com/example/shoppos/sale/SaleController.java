@@ -2,29 +2,22 @@ package com.example.shoppos.sale;
 
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
-import com.example.shoppos.common.web.Toasts;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import com.example.shoppos.user.UserAdminService;
 import com.example.shoppos.user.UserPrincipal;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Controller
@@ -79,8 +72,7 @@ public class SaleController {
     public String voidSale(@PathVariable Long id,
                            @RequestParam(name = "reason", required = false) String reason,
                            @AuthenticationPrincipal UserPrincipal principal,
-                           RedirectAttributes ra,
-                           HttpServletResponse response) {
+                           RedirectAttributes ra) {
         try {
             User admin = currentUser.getCurrent(principal);
             sales.voidSale(id, admin, reason);
@@ -89,24 +81,5 @@ public class SaleController {
             ra.addFlashAttribute("toastError", e.getMessage());
         }
         return "redirect:/sales/" + id;
-    }
-
-    @ExceptionHandler(NotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public String handleNotFound(HttpServletRequest request,
-                                 @AuthenticationPrincipal UserPrincipal principal,
-                                 Model model) {
-        if (request != null) {
-            model.addAttribute("currentPath", request.getRequestURI());
-        }
-        if (principal != null) {
-            model.addAttribute("currentUserId", principal.getId());
-            model.addAttribute("currentUserName", principal.getDisplayName());
-            model.addAttribute("currentUserRole", principal.getRole().name());
-            model.addAttribute("isAdmin", principal.getRole() == Role.ADMIN);
-        } else {
-            model.addAttribute("isAdmin", false);
-        }
-        return "error/404";
     }
 }

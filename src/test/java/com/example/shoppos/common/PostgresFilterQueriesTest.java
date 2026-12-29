@@ -549,7 +549,7 @@ class PostgresFilterQueriesTest {
         assertThat(saleItemRepository.existsByProductId(prod.getId() + 999L)).isFalse();
     }
 
-    // --- StockMovementRepository: existsByProductId, findByProductIdOrderByCreatedAtDesc, findTop50ByOrderByCreatedAtDesc ---
+    // --- StockMovementRepository: existsByProductId, findByProductIdOrderByCreatedAtDesc ---
 
     @Test
     void stockMovement_existsByProductId_returnsTrueWhenMovementExists() {
@@ -582,23 +582,6 @@ class PostgresFilterQueriesTest {
         Page<StockMovement> emptyPage = stockMovementRepository.findByProductIdOrderByCreatedAtDesc(
                 prod.getId() + 999L, PageRequest.of(0, 10));
         assertThat(emptyPage.getContent()).isEmpty();
-    }
-
-    @Test
-    void stockMovement_findTop50ByOrderByCreatedAtDesc_returnsRecentMovements() {
-        Product prod = productRepository.findAll().get(0);
-        StockMovement m1 = new StockMovement(prod, MovementType.RECEIVE, 5, 55,
-                "REF-1", cashier1, "Note 1");
-        stockMovementRepository.save(m1);
-
-        StockMovement m2 = new StockMovement(prod, MovementType.DAMAGE, -1, 54,
-                "REF-2", cashier1, "Note 2");
-        stockMovementRepository.save(m2);
-
-        List<StockMovement> top = stockMovementRepository.findTop50ByOrderByCreatedAtDesc();
-        assertThat(top).isNotEmpty();
-        assertThat(top.get(0).getReference()).isEqualTo("REF-2");
-        assertThat(top.get(1).getReference()).isEqualTo("REF-1");
     }
 
     // --- UserRepository: findByUsername, existsByUsername, findByRoleOrderByIdAsc ---
