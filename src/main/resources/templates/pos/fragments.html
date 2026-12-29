@@ -22,14 +22,13 @@
                 <span th:unless="${p.isOutOfStock()}" class="badge badge-neutral tabular-nums"
                       th:text="${p.isLowStock() ? 'Low: ' + p.stockQuantity : 'Stock: ' + p.stockQuantity}">Stock</span>
             </div>
-            <button th:if="${p.active and !p.isOutOfStock()}"
+            <button th:unless="${p.isOutOfStock()}"
                     class="btn btn-primary mt-3 h-11"
                     th:attr="hx-post=@{/pos/cart/add/{id}(id=${p.id})}" hx-target="#cart-panel" hx-swap="innerHTML">
                 <svg th:replace="~{fragments/icons :: plus('h-4 w-4')}"></svg>
                 Add
             </button>
             <button th:if="${p.isOutOfStock()}" disabled class="btn btn-secondary mt-3 h-11 px-2">Out of stock</button>
-            <button th:if="${!p.active}" disabled class="btn btn-secondary mt-3 h-11">Inactive</button>
         </div>
     </div>
 

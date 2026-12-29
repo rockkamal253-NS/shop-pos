@@ -5,8 +5,7 @@
 <th:block th:fragment="pager(page, baseUrl)">
     <nav th:if="${page.totalPages > 1}" class="flex items-center justify-between px-1 py-3">
         <p class="text-xs text-slate-500">
-            Showing <span class="tabular-nums" th:text="${page.number * page.size + 1}">1</span>
-            &ndash;<span class="tabular-nums" th:text="${page.number * page.size + page.numberOfElements}">20</span>
+            Showing <span class="tabular-nums" th:text="${page.number * page.size + 1}">1</span>&ndash;<span class="tabular-nums" th:text="${page.number * page.size + page.numberOfElements}">20</span>
             of <span class="tabular-nums" th:text="${page.totalElements}">0</span>
         </p>
         <div class="flex items-center gap-1.5">
@@ -16,7 +15,7 @@
                 <svg th:replace="~{fragments/icons :: chevron-left('h-4 w-4')}"></svg>
                 Prev
             </a>
-            <span class="px-2 text-xs text-slate-500 tabular-nums"
+            <span class="px-2 text-xs text-slate-500 tabular-nums whitespace-nowrap"
                   th:text="${page.number + 1} + ' / ' + ${page.totalPages}">1 / 5</span>
             <a th:href="@{${baseUrl}(page=${page.last ? page.number : page.number + 1})}"
                th:classappend="${page.last} ? 'pointer-events-none opacity-40'"

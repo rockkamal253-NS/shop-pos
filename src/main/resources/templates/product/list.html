@@ -10,7 +10,7 @@
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                 <svg th:replace="~{fragments/icons :: search('h-4 w-4')}"></svg>
             </span>
-            <input type="search" name="q" th:value="${q}"
+            <input type="search" name="q" aria-label="Search products" th:value="${q}"
                    class="input pl-9" placeholder="Search name, SKU or barcode&hellip;">
         </form>
         <a th:if="${isAdmin}" th:href="@{/products/new}" class="btn btn-primary">

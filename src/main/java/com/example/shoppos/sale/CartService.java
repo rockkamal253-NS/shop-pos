@@ -64,11 +64,11 @@ public class CartService {
         return trimmed.length() > MAX_QUERY_LENGTH ? trimmed.substring(0, MAX_QUERY_LENGTH) : trimmed;
     }
 
-    /** Product grid for the register: newest first match, limited to a page. */
+    /** Product grid for the register: active products by name, limited to a page. */
     @Transactional(readOnly = true)
     public List<Product> searchResults(String query) {
         String q = normalizeQuery(query);
-        return products.search(q, PageRequest.of(0, MAX_RESULTS, Sort.by(Sort.Direction.ASC, "name"))).getContent();
+        return products.search(q, true, PageRequest.of(0, MAX_RESULTS, Sort.by(Sort.Direction.ASC, "name"))).getContent();
     }
 
     @Transactional(readOnly = true)

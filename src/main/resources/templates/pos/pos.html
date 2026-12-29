@@ -11,7 +11,7 @@
             <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
                 <svg th:replace="~{fragments/icons :: barcode('h-5 w-5')}"></svg>
             </span>
-            <input id="scan-input" type="text" name="q" autocomplete="off" autofocus
+            <input id="scan-input" type="text" name="q" aria-label="Scan barcode or search products" autocomplete="off" autofocus
                    class="input h-12 pl-11 text-base"
                    placeholder="Scan barcode or search products&hellip;"
                    th:attr="hx-get=@{/pos/search}" hx-trigger="input changed delay:300ms, search"

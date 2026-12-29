@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -207,7 +208,7 @@ class SaleOverflowTest {
     void posSearchAndScanTruncateLongQueryTo100Characters() {
         String longQuery = "b".repeat(5000);
         cartService.searchResults(longQuery);
-        verify(products).search(argThat(q -> q != null && q.length() == 100), any(Pageable.class));
+        verify(products).search(argThat(q -> q != null && q.length() == 100), eq(true), any(Pageable.class));
 
         String longScan = "c".repeat(5000);
         cartService.findByBarcodeOrSku(longScan);

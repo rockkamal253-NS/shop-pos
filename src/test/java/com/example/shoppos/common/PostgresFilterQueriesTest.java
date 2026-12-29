@@ -177,6 +177,18 @@ class PostgresFilterQueriesTest {
     }
 
     @Test
+    void productSearch_activeOnlyLeavesOutInactiveProducts() {
+        Category cat = categoryRepository.findAll().get(0);
+        productRepository.save(new Product("Old Milk", "SKU-OLD", "BAR-OLD", cat,
+                new BigDecimal("1.00"), new BigDecimal("2.00"), 5, 5, false));
+
+        assertThat(productRepository.search("milk", true, PageRequest.of(0, 10)).getContent())
+                .extracting(Product::getName).containsExactly("Milk 1L");
+        assertThat(productRepository.search(null, true, PageRequest.of(0, 10)).getContent()).hasSize(3);
+        assertThat(productRepository.search("milk", PageRequest.of(0, 10)).getContent()).hasSize(2);
+    }
+
+    @Test
     void productSearch_pagingWorks() {
         Page<Product> page0 = productRepository.search(null, PageRequest.of(0, 2));
         assertThat(page0.getContent()).hasSize(2);

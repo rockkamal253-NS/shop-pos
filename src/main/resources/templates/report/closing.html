@@ -290,7 +290,7 @@
                                    th:text="'#' + ${v.id}">#1</a>
                             </td>
                             <td class="td text-slate-600" th:text="${@fmt.dateTime(v.createdAt)}">Date</td>
-                            <td class="td" th:text="${v.paymentMethod}">CASH</td>
+                            <td class="td" th:text="${v.paymentMethod.name() == 'CASH'} ? 'Cash' : 'Card'">Cash</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(v.total)}">0.00</td>
                             <td class="td" th:text="${v.cashier.displayName}">Cashier</td>
                             <td class="td" th:text="${v.voidedBy != null} ? ${v.voidedBy.displayName} : '—'">Admin</td>
@@ -330,7 +330,7 @@
                                    th:text="'#' + ${r.sale.id}">#1</a>
                             </td>
                             <td class="td text-slate-600" th:text="${@fmt.dateTime(r.createdAt)}">Date</td>
-                            <td class="td" th:text="${r.sale.paymentMethod}">CASH</td>
+                            <td class="td" th:text="${r.sale.paymentMethod.name() == 'CASH'} ? 'Cash' : 'Card'">Cash</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(r.refundAmount)}">0.00</td>
                             <td class="td" th:text="${r.returnedBy != null} ? ${r.returnedBy.displayName} : '—'">Admin</td>
                             <td class="td" th:text="${r.reason}">—</td>
