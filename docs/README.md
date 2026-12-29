@@ -12,6 +12,7 @@ same pull request as the code they describe.
 | [data-model.md](data-model.md) | Tables, relationships, constraints, and how stock movements form the stock ledger |
 | [security.md](security.md) | Who may open which URL, login lockout and throttle, sessions, headers, error handling |
 | [backup.md](backup.md) | Nightly PostgreSQL backups, off-site copies, monthly restore checks, and full restore steps |
+| [branches-plan.md](branches-plan.md) | **Plan, not built yet:** how the app can grow to several branches, step by step |
 
 ## Keeping these accurate
 
