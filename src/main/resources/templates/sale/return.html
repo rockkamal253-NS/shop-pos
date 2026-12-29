@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: layout(${'Return items — Sale #' + sale.id}, ~{::#page-content})}">
+      th:replace="~{fragments/layout :: layout('Return items', ~{::#page-content})}">
 <head><title>Return items</title></head>
 <body>
 <div id="page-content" class="mx-auto max-w-4xl">
@@ -8,7 +8,7 @@
     <div class="mb-4">
         <a th:href="@{/sales/{id}(id=${sale.id})}" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
             <svg th:replace="~{fragments/icons :: arrow-left('h-4 w-4')}"></svg>
-            Back to sale #<span th:text="${sale.id}">1</span>
+            <span th:text="'Back to sale #' + ${sale.id}">Back to sale</span>
         </a>
     </div>
 

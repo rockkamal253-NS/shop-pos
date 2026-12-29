@@ -73,7 +73,7 @@
                        th:text="${isEdit} ? 'Current stock' : 'Initial stock'">Initial stock</label>
                 <input th:if="${!isEdit}" class="input num" type="number" min="0" th:field="*{stockQuantity}"
                        th:classappend="${#fields.hasErrors('stockQuantity')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
-                <input th:if="${isEdit}" class="input num" type="number" th:value="${product.stockQuantity}" disabled>
+                <input th:if="${isEdit}" class="input num" type="number" th:value="${product.stockQuantity}" aria-label="Current stock" disabled>
                 <input th:if="${isEdit}" type="hidden" th:field="*{stockQuantity}">
                 <span class="hint" th:if="${isEdit}">Change stock via the Stock page to keep the movement history accurate.</span>
                 <span class="field-error" th:if="${#fields.hasErrors('stockQuantity')}" th:errors="*{stockQuantity}"></span>

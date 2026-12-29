@@ -26,16 +26,22 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findBySkuIgnoreCase(String sku);
 
+    /** All products, also inactive ones. */
+    default Page<Product> search(String q, Pageable pageable) {
+        return search(q, false, pageable);
+    }
+
     /** Search by name, SKU or barcode fragment (case-insensitive). */
     @EntityGraph(attributePaths = "category")
     @Query("""
             select p from Product p
-            where (cast(:q as String) is null
+            where (:activeOnly = false or p.active = true)
+              and (cast(:q as String) is null
                    or lower(p.name) like lower(concat('%', cast(:q as String), '%'))
                    or lower(p.sku) like lower(concat('%', cast(:q as String), '%'))
                    or lower(p.barcode) like lower(concat('%', cast(:q as String), '%')))
             """)
-    Page<Product> search(@Param("q") String q, Pageable pageable);
+    Page<Product> search(@Param("q") String q, @Param("activeOnly") boolean activeOnly, Pageable pageable);
 
     /** Active products at or below their low-stock threshold, most critical first. */
     @EntityGraph(attributePaths = "category")

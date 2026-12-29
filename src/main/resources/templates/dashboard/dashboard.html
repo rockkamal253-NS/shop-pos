@@ -41,7 +41,7 @@
         </div>
     </div>
 
-    <div class="mt-6 grid gap-6 xl:grid-cols-2">
+    <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
 
         <!-- Low stock -->
         <section>
@@ -53,7 +53,7 @@
                         Adjust stock
                     </a>
                 </div>
-                <div th:if="${!stats.lowStock.isEmpty()}">
+                <div class="table-wrap" th:if="${!stats.lowStock.isEmpty()}">
                     <table class="data">
                         <thead>
                         <tr>
@@ -94,7 +94,7 @@
                     <h2 class="text-sm font-semibold text-slate-800">Top 5 products this week</h2>
                     <span class="badge badge-neutral">Since Monday</span>
                 </div>
-                <div th:if="${!stats.topProducts.isEmpty()}">
+                <div class="table-wrap" th:if="${!stats.topProducts.isEmpty()}">
                     <table class="data">
                         <thead>
                         <tr>
@@ -109,7 +109,7 @@
                                 <span class="flex items-center gap-2.5">
                                     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-500"
                                           th:text="${iter.count}">1</span>
-                                    <span class="truncate font-medium text-slate-800" th:text="${t.productName}">Name</span>
+                                    <span class="min-w-0 break-words font-medium text-slate-800" th:text="${t.productName}">Name</span>
                                 </span>
                             </td>
                             <td class="td num font-medium" th:text="${t.quantitySold}">0</td>
