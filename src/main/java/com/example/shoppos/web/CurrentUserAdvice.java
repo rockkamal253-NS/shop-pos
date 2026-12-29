@@ -1,4 +1,4 @@
-package com.example.shoppos.common.web;
+package com.example.shoppos.web;
 
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.UserPrincipal;

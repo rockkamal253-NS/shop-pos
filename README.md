@@ -45,8 +45,10 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 
 ```
 src/main/java/com/example/shoppos/  (package by feature)
-  common/    security config, money/date formatting, web advice, exceptions
-  user/      User entity, roles, admin seed, dev sample-data seed
+  common/    small helpers that use no other package: money/date formatting, exceptions, toasts
+  web/       what applies to every page: security config, error pages, current user
+  user/      User entity, roles, login protection, admin seed
+  sample/    sample data for the dev profile
   product/   Product + Category: entities, services, controllers, forms
   inventory/ StockMovement, manual adjustments, movement history
   sale/      Sale/SaleItem, session cart, one-tx checkout + void, POS, receipts, history

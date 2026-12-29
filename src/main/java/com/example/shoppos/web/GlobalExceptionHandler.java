@@ -1,5 +1,9 @@
-package com.example.shoppos.common.web;
+package com.example.shoppos.web;
 
+import com.example.shoppos.common.web.BusinessRuleException;
+import com.example.shoppos.common.web.LoginPage;
+import com.example.shoppos.common.web.NotFoundException;
+import com.example.shoppos.common.web.Toasts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;

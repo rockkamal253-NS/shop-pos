@@ -1,4 +1,4 @@
-package com.example.shoppos.common.config;
+package com.example.shoppos.web;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

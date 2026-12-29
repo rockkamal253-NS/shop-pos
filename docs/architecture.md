@@ -45,7 +45,9 @@ flowchart LR
 
 Package by feature under `com.example.shoppos`. Controllers stay thin, business rules live in services,
 and every write that touches stock or money runs in one transaction. Controllers never use a repository
-directly, and `ControllerLayerTest` checks it.
+directly, and `ControllerLayerTest` checks it. Packages must not use each other in a circle, and
+`PackageCircleTest` checks it. `product` with `inventory` and `sale` is the one exception for now: a new product
+records its first stock, and deleting a product looks for its sales. The work on branches will change that part.
 
 ```mermaid
 flowchart TB
@@ -94,11 +96,13 @@ flowchart TB
 
 | Package | Contents |
 |---|---|
-| `common` | `SecurityConfig` (CSP, `Clock` in `Africa/Cairo`, session registry), session mutex, `FormatService` for money and dates, `GlobalExceptionHandler`, `LogSanitizer`, `SafeDecimalConverter` |
-| `user` | `User` and `Role`, admin seed, dev sample data, `LoginAttemptService` (lockout and throttle), `TrustedBrowser` (device cookie), session expiry, `PasswordPolicy`, user admin, change password |
+| `common` | Small helpers that use no other package: session mutex, `FormatService` for money and dates, exceptions, `Toasts`, `LoginPage`, `StaticLinkFilter`, `LogSanitizer`, `SafeDecimalConverter`, `SignedInUser` |
+| `web` | What applies to every page: `SecurityConfig` (CSP, `Clock` in `Africa/Cairo`, session registry), `CurrentUserAdvice`, `GlobalExceptionHandler` |
+| `user` | `User` and `Role`, admin seed, `LoginAttemptService` (lockout and throttle), `TrustedBrowser` (device cookie), session expiry, `PasswordPolicy`, user admin, change password |
 | `product` | `Product` (with `@Version`), `Category`, their services, controllers and forms |
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale`, `SaleItem`, `SaleReturn`, `SaleReturnItem`, session `Cart`, checkout, void and partial returns, the register (POS), receipts, sales history |
+| `sample` | `DevSeedRunner`: sample cashier, categories and products, only in the `dev` profile |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
 | `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |

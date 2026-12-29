@@ -1,5 +1,6 @@
-package com.example.shoppos.common.web;
+package com.example.shoppos.web;
 
+import com.example.shoppos.common.web.BusinessRuleException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
