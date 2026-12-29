@@ -1,7 +1,7 @@
 package com.example.shoppos.audit;
 
+import com.example.shoppos.common.SignedInUser;
 import com.example.shoppos.common.web.LogSanitizer;
-import com.example.shoppos.user.UserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -159,8 +159,8 @@ public class AuditService {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated()) {
             Object principal = auth.getPrincipal();
-            if (principal instanceof UserPrincipal userPrincipal) {
-                return new Actor(userPrincipal.getUsername(), userPrincipal.getId());
+            if (principal instanceof SignedInUser user) {
+                return new Actor(user.getUsername(), user.getId());
             }
             String name = auth.getName();
             if (name != null && !"anonymousUser".equals(name)) {

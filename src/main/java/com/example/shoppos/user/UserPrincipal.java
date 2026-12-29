@@ -1,5 +1,6 @@
 package com.example.shoppos.user;
 
+import com.example.shoppos.common.SignedInUser;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -9,7 +10,7 @@ import java.util.List;
 /**
  * Spring Security principal backed by the {@link User} entity.
  */
-public class UserPrincipal implements UserDetails {
+public class UserPrincipal implements UserDetails, SignedInUser {
 
     private final Long id;
     private final String username;
@@ -33,6 +34,7 @@ public class UserPrincipal implements UserDetails {
         this.accountNonLocked = accountNonLocked;
     }
 
+    @Override
     public Long getId() {
         return id;
     }

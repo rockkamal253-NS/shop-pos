@@ -1,4 +1,4 @@
-package com.example.shoppos.user;
+package com.example.shoppos.sample;
 
 import com.example.shoppos.inventory.MovementType;
 import com.example.shoppos.inventory.StockMovement;
@@ -7,6 +7,9 @@ import com.example.shoppos.product.Category;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.CategoryRepository;
 import com.example.shoppos.product.ProductRepository;
+import com.example.shoppos.user.Role;
+import com.example.shoppos.user.User;
+import com.example.shoppos.user.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

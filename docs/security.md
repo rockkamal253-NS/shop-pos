@@ -1,7 +1,7 @@
 # Security
 
-How the app decides who may do what, and what protects it. Source: `common/config/SecurityConfig.java`,
-`user/LoginAttemptService.java`, `user/UserSessionService.java`, `common/web/GlobalExceptionHandler.java`.
+How the app decides who may do what, and what protects it. Source: `web/SecurityConfig.java`,
+`user/LoginAttemptService.java`, `user/UserSessionService.java`, `web/GlobalExceptionHandler.java`.
 
 ## Who can open which URL
 
