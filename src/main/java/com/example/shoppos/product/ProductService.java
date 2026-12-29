@@ -80,12 +80,6 @@ public class ProductService {
         return product;
     }
 
-    /** Every product by name, to choose from. */
-    @Transactional(readOnly = true)
-    public List<Product> listAll() {
-        return products.findAll(Sort.by(Sort.Direction.ASC, "name"));
-    }
-
     @Transactional(readOnly = true)
     public Optional<Product> find(Long id) {
         return products.findById(id);

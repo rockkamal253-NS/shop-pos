@@ -29,6 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -76,26 +77,75 @@ class InventoryPagesTest {
                 true));
     }
 
-    @Test
-    void adjustWithoutProductIdShowsProductList() throws Exception {
-        String html = mvc.perform(get("/inventory/adjust").with(user(new UserPrincipal(admin))))
-                .andExpect(status().isOk())
+    private String adjustPage(String... params) throws Exception {
+        var request = get("/inventory/adjust").with(user(new UserPrincipal(admin)));
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        String html = mvc.perform(request).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("<select", "Inv Test Widget (INV-SKU-1)");
         assertThat(html.trim()).endsWith("</html>");
+        return html;
+    }
+
+    private Product another(String name, String sku, String barcode) {
+        return products.saveAndFlush(new Product(name, sku, barcode, product.getCategory(),
+                new BigDecimal("5.00"), new BigDecimal("10.00"), 7, 2, true));
     }
 
     @Test
-    void productListIsSortedByName() throws Exception {
-        products.saveAndFlush(new Product("Inv Test Apple", "INV-SKU-2", "INV-BAR-2", product.getCategory(),
-                new BigDecimal("5.00"), new BigDecimal("10.00"), 7, 2, true));
+    void adjustWithoutProductShowsTheSearchAndNoForm() throws Exception {
+        assertThat(adjustPage()).contains("id=\"product-search\"", "id=\"product-results\"")
+                .doesNotContain("Record adjustment", "<select");
+    }
 
-        String html = mvc.perform(get("/inventory/adjust").with(user(new UserPrincipal(admin))))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+    @Test
+    void searchShowsMatchesByNameWithALinkToEach() throws Exception {
+        another("Inv Test Apple", "INV-SKU-2", "INV-BAR-2");
 
+        String html = adjustPage("q", "inv test");
+
+        assertThat(html).contains("/inventory/adjust?productId=" + product.getId());
         assertThat(html.indexOf("Inv Test Apple")).isPositive().isLessThan(html.indexOf("Inv Test Widget"));
+        assertThat(adjustPage("q", "no such product")).contains("No products found");
+    }
+
+    @Test
+    void onlyTheFirstProductsAreListed() throws Exception {
+        for (int i = 10; i < 31; i++) {
+            another("Many " + i, "MANY-" + i, "MANY-BAR-" + i);
+        }
+        assertThat(adjustPage("q", "many")).contains("First 20 of 21 products", "Many 29").doesNotContain("Many 30");
+    }
+
+    @Test
+    void enterOpensTheProductWhenItIsClearWhichOneIsMeant() throws Exception {
+        another("Inv Test Long", "INV-SKU-10", "INV-BAR-10"); // contains the shorter codes
+        String open = "/inventory/adjust?productId=" + product.getId();
+        for (String q : new String[]{"inv test widget", " inv-bar-1 ", "INV-SKU-1"}) {
+            mvc.perform(get("/inventory/adjust").param("q", q).with(user(new UserPrincipal(admin))))
+                    .andExpect(redirectedUrl(open));
+        }
+        assertThat(adjustPage("q", "inv-sku")).contains("Inv Test Long", "Inv Test Widget");
+    }
+
+    @Test
+    void typingNeverLeavesThePage() throws Exception {
+        mvc.perform(get("/inventory/adjust").param("q", "INV-BAR-1").header("HX-Request", "true")
+                        .with(user(new UserPrincipal(admin))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void postWithoutProductSavesNothingAndAsksForOne() throws Exception {
+        long before = movements.count();
+        String html = mvc.perform(post("/inventory/adjust").param("type", "RECEIVE").param("quantity", "3")
+                        .param("note", "Delivery").with(user(new UserPrincipal(admin))).with(csrf()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("class=\"field-error\"", "id=\"product-search\"");
+        assertThat(html.trim()).endsWith("</html>");
+        assertThat(movements.count()).isEqualTo(before);
     }
 
     @Test
@@ -106,7 +156,7 @@ class InventoryPagesTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("Current stock", "INV-SKU-1").doesNotContain("<select");
+        assertThat(html).contains("Current stock", "INV-SKU-1").doesNotContain("id=\"product-search\"");
         assertThat(html.trim()).endsWith("</html>");
     }
 
@@ -118,7 +168,7 @@ class InventoryPagesTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("<select", "Inv Test Widget (INV-SKU-1)");
+        assertThat(html).contains("id=\"product-search\"").doesNotContain("Record adjustment");
         assertThat(html.trim()).endsWith("</html>");
     }
 

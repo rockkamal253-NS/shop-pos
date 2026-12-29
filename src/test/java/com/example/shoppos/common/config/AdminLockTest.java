@@ -83,7 +83,6 @@ class AdminLockTest {
         actions.put("update product", () -> products.update(-1L, new ProductForm()));
         actions.put("delete product", () -> products.delete(-1L));
         actions.put("read product with cost price", () -> products.get(-1L));
-        actions.put("list all products", () -> products.listAll());
         actions.put("create category", () -> categories.create(new CategoryForm()));
         actions.put("update category", () -> categories.update(-1L, new CategoryForm()));
         actions.put("delete category", () -> categories.delete(-1L));

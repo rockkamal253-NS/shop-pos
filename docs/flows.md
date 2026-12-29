@@ -172,7 +172,7 @@ or writing a movement. Two concurrent returns, or a return and a void, cannot bo
 
 ```mermaid
 flowchart TD
-    start["Admin submits the Stock form:<br/>product, type, quantity, reason"] --> valid{"Quantity 1-999,999<br/>and reason given?"}
+    find["Admin scans or searches the product<br/>and chooses it"] --> start["Admin submits the Stock form:<br/>type, quantity, reason"] --> valid{"Quantity 1-999,999<br/>and reason given?"}
     valid -- no --> err1["Form shows the field error"]
     valid -- yes --> type{"Type"}
     type -- RECEIVE --> plus["delta = +quantity"]
