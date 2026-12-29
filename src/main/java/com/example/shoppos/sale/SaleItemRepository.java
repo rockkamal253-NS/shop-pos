@@ -34,14 +34,6 @@ public interface SaleItemRepository extends JpaRepository<SaleItem, Long> {
     }
 
     @Query("""
-            select coalesce(sum(si.quantity * si.unitCost), 0) as knownCost,
-                   coalesce(sum(case when si.unitCost is null then 1 else 0 end), 0) as unknownCostLines
-            from SaleItem si join si.sale s
-            where s.status = 'COMPLETED' and s.createdAt >= :from and s.createdAt < :to
-            """)
-    CostSummary summarizeCostsBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
-
-    @Query("""
             select si.productId as productId,
                    si.productName as productName,
                    coalesce(sum(si.quantity), 0) as quantitySold,
@@ -57,12 +49,6 @@ public interface SaleItemRepository extends JpaRepository<SaleItem, Long> {
     List<ProductProfitRow> findProductProfits(@Param("from") LocalDateTime from,
                                               @Param("to") LocalDateTime to,
                                               Pageable pageable);
-
-    interface CostSummary {
-        BigDecimal getKnownCost();
-
-        long getUnknownCostLines();
-    }
 
     interface ProductProfitRow {
         Long getProductId();

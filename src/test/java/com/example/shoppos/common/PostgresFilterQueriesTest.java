@@ -630,7 +630,7 @@ class PostgresFilterQueriesTest {
         assertThat(admins).isEmpty();
     }
 
-    // --- Profit report queries: summarizeCompletedBetween, summarizeCostsBetween, findProductProfits ---
+    // --- Profit report queries: summarizeCompletedBetween, findProductProfits ---
 
     @Test
     void profitReportQueries_returnExpectedSumsAndExcludeVoidedAndHandleNullCost() {
@@ -674,11 +674,6 @@ class PostgresFilterQueriesTest {
         assertThat(summary.getSaleCount()).isEqualTo(1L);
         assertThat(summary.getRevenue()).isEqualByComparingTo("35.00");
         assertThat(summary.getDiscountTotal()).isEqualByComparingTo("3.00");
-
-        SaleItemRepository.CostSummary costs = saleItemRepository.summarizeCostsBetween(from, to);
-        // 2 * 10.00 (milk) + 1 * 5.00 (bread) + NULL (unknown bread) = 25.00
-        assertThat(costs.getKnownCost()).isEqualByComparingTo("25.00");
-        assertThat(costs.getUnknownCostLines()).isEqualTo(1L);
 
         List<SaleItemRepository.ProductProfitRow> rows = saleItemRepository.findProductProfits(
                 from, to, PageRequest.of(0, 50));

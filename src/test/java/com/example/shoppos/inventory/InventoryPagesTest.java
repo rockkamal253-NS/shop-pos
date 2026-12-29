@@ -87,6 +87,18 @@ class InventoryPagesTest {
     }
 
     @Test
+    void productListIsSortedByName() throws Exception {
+        products.saveAndFlush(new Product("Inv Test Apple", "INV-SKU-2", "INV-BAR-2", product.getCategory(),
+                new BigDecimal("5.00"), new BigDecimal("10.00"), 7, 2, true));
+
+        String html = mvc.perform(get("/inventory/adjust").with(user(new UserPrincipal(admin))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html.indexOf("Inv Test Apple")).isPositive().isLessThan(html.indexOf("Inv Test Widget"));
+    }
+
+    @Test
     void adjustWithExistingProductIdShowsCurrentStockAndNoProductList() throws Exception {
         String html = mvc.perform(get("/inventory/adjust")
                         .param("productId", product.getId().toString())
