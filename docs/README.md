@@ -11,6 +11,7 @@ same pull request as the code they describe.
 | [flows.md](flows.md) | Step-by-step sequences (checkout, scan, void, stock adjustment, login, password change) and state machines |
 | [data-model.md](data-model.md) | Tables, relationships, constraints, and how stock movements form the stock ledger |
 | [security.md](security.md) | Who may open which URL, login lockout and throttle, sessions, headers, error handling |
+| [launch.md](launch.md) | First launch on a new server: database, settings, first admin, setting up the shop |
 | [backup.md](backup.md) | Nightly PostgreSQL backups, off-site copies, monthly restore checks, and full restore steps |
 | [branches-plan.md](branches-plan.md) | **Plan, not built yet:** how the app can grow to several branches, step by step |
 

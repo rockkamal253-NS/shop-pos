@@ -52,6 +52,9 @@
                     <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
                 </select>
                 <span class="field-error" th:if="${#fields.hasErrors('categoryId')}" th:errors="*{categoryId}"></span>
+                <p class="mt-1 text-xs text-slate-500" th:if="${#lists.isEmpty(categories)}">
+                    There are no categories yet. <a th:href="@{/categories/new}" class="text-primary-600 hover:underline">Add a category first</a>
+                </p>
             </div>
 
             <div>
