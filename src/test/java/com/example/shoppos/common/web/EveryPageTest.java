@@ -129,6 +129,10 @@ class EveryPageTest {
         for (Map.Entry<String, String> page : pages.entrySet()) {
             String html = open(page.getValue(), admin);
             assertThat(html.trim()).as(page.getKey()).endsWith("</html>");
+            // Without it the browser asks for /favicon.ico, which does not exist.
+            assertThat(html).as("tab icon on " + page.getKey()).contains("rel=\"icon\"");
+            // Browsers ignore the whole pattern when a "-" inside [ ] has no backslash.
+            assertThat(html).as("pattern on " + page.getKey()).doesNotContainPattern("pattern=\"[^\"]*[^\\\\]-]");
             if (html.contains("aria-label=\"Main\"")) {
                 Matcher active = ACTIVE_MENU_ITEM.matcher(html);
                 assertThat(active.results().count()).as("marked menu items on " + page.getKey())

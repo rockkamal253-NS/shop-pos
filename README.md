@@ -27,6 +27,8 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 
 ## Deploying to production
 
+For the first start on a new server, follow [docs/launch.md](docs/launch.md) step by step. The points below are the rules behind it.
+
 1. Profile: set `SPRING_PROFILES_ACTIVE=prod`. The app refuses to start without a profile.
 2. Environment variables: `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD` (required, must not be `admin123`) and optionally `APP_ADMIN_USERNAME`. `SESSION_COOKIE_SECURE` defaults to `true`; set it to `false` only for a plain-HTTP local test. `SESSION_PERSISTENT` and `SESSION_STORE_DIR` keep logins and carts over a restart; make the folder private first, see [docs/security.md](docs/security.md#keeping-logins-over-a-restart).
 3. HTTPS: the app does not terminate TLS. Put it behind a reverse proxy (nginx, Caddy, ...) that terminates HTTPS, sends `X-Forwarded-Proto` and `X-Forwarded-Host`, overwrites any `X-Forwarded-*` headers sent by clients and adds HSTS. Do not expose the app port directly to the network.
@@ -39,7 +41,7 @@ Prod: PostgreSQL — set `PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP
 10. Admin lockout: admins are never locked out. After 5 failures they are throttled instead: the wait starts at 5 s and doubles after each further failure (up to 5 minutes), and the count resets 10 minutes after the 5th failure. During an attack an admin can still sign in from a browser they used before (known browsers have a separate counter via the `SHOPPOS_DEVICE_<userId>` cookie); a new browser may have to wait up to 5 minutes per attempt. Keep a spare admin account with a non-obvious username so a second admin can reset the first one's password; restarting the app clears all in-memory locks.
 11. Password policy: cashiers need 8+ characters and admins need 12+ (max 72 bytes); passwords equal to or containing the username, common passwords, repeated characters, and simple sequences are rejected when setting or changing a password (existing stored passwords are not re-checked).
 12. Audit log: logins, user admin actions, password changes, sale voids, sale returns, and product/stock changes are recorded in `audit_log` (append-only from the app; no client IP or secrets; `LOGIN_SUCCESS`, `LOGIN_FAILED` and `LOGIN_LIMIT_REACHED` rows are purged after 90 days). Admins can view it read-only at `/admin/audit`.
-13. Health check: monitors can call `GET /actuator/health` (no login; returns only `{"status":"UP"}` or 503 `{"status":"DOWN"}`); the reverse proxy may keep it internal-only.
+13. Health check: monitors can call `GET /actuator/health` (no login; returns only the status, `"status":"UP"` or 503 `"status":"DOWN"`, and no details); the reverse proxy may keep it internal-only.
 
 ## Project structure
 
