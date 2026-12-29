@@ -68,7 +68,6 @@ public class ProfitReportService {
         LocalDateTime end = effectiveTo.plusDays(1).atStartOfDay();
 
         SaleRepository.ProfitSummary summary = sales.summarizeCompletedBetween(start, end);
-        SaleItemRepository.CostSummary costSummary = saleItems.summarizeCostsBetween(start, end);
         SaleReturnRepository.ReturnTotals returnTotals = saleReturns.summarizeTotalsBetween(start, end);
 
         List<SaleItemRepository.ProductProfitRow> rawSales =
@@ -88,10 +87,13 @@ public class ProfitReportService {
         BigDecimal discountsGiven = money(summary != null ? summary.getDiscountTotal() : null)
                 .subtract(returnedDiscount)
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal costOfGoods = money(costSummary != null ? costSummary.getKnownCost() : null)
+        // The product rows hold every sold line, so their sum is the total; no second query over all sales.
+        BigDecimal costOfGoods = money(rawSales.stream()
+                .map(SaleItemRepository.ProductProfitRow::getKnownCost).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .subtract(restockedCost)
                 .setScale(2, RoundingMode.HALF_UP);
-        long unknownCostLines = costSummary != null ? costSummary.getUnknownCostLines() : 0L;
+        long unknownCostLines = rawSales.stream()
+                .mapToLong(SaleItemRepository.ProductProfitRow::getUnknownCostLines).sum();
 
         BigDecimal grossProfit = revenue.subtract(costOfGoods).setScale(2, RoundingMode.HALF_UP);
         BigDecimal marginPercent = margin(grossProfit, revenue);

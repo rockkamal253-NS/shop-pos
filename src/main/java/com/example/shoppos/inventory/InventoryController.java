@@ -35,8 +35,7 @@ public class InventoryController {
     @GetMapping("/adjust")
     public String adjustForm(@RequestParam(required = false) Long productId, Model model) {
         model.addAttribute("form", new StockAdjustForm());
-        model.addAttribute("products", products.listAll());
-        model.addAttribute("selected", productId != null ? products.find(productId).orElse(null) : null);
+        addProduct(productId, model);
         if (productId != null) {
             StockAdjustForm form = new StockAdjustForm();
             form.setProductId(productId);
@@ -52,8 +51,7 @@ public class InventoryController {
                          Model model,
                          RedirectAttributes ra) {
         if (binding.hasErrors()) {
-            model.addAttribute("products", products.listAll());
-            model.addAttribute("selected", form.getProductId() != null ? products.find(form.getProductId()).orElse(null) : null);
+            addProduct(form.getProductId(), model);
             return "inventory/adjust";
         }
         try {
@@ -63,9 +61,17 @@ public class InventoryController {
             return "redirect:/inventory/movements?productId=" + product.getId();
         } catch (BusinessRuleException e) {
             model.addAttribute("adjustError", e.getMessage());
-            model.addAttribute("products", products.listAll());
-            model.addAttribute("selected", form.getProductId() != null ? products.find(form.getProductId()).orElse(null) : null);
+            addProduct(form.getProductId(), model);
             return "inventory/adjust";
+        }
+    }
+
+    /** The chosen product, or the list to choose from. The list can be long, so it is loaded only when shown. */
+    private void addProduct(Long productId, Model model) {
+        Product selected = productId != null ? products.find(productId).orElse(null) : null;
+        model.addAttribute("selected", selected);
+        if (selected == null) {
+            model.addAttribute("products", products.listAll());
         }
     }
 
