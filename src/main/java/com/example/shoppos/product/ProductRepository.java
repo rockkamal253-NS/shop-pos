@@ -31,17 +31,22 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         return search(q, false, pageable);
     }
 
-    /** Search by name, SKU or barcode fragment (case-insensitive). */
+    /** Search by name, SKU or barcode fragment (case-insensitive). In the text, % and _ are normal characters. */
+    default Page<Product> search(String q, boolean activeOnly, Pageable pageable) {
+        String text = q == null ? null : q.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return searchEscaped(text, activeOnly, pageable);
+    }
+
     @EntityGraph(attributePaths = "category")
     @Query("""
             select p from Product p
             where (:activeOnly = false or p.active = true)
               and (cast(:q as String) is null
-                   or lower(p.name) like lower(concat('%', cast(:q as String), '%'))
-                   or lower(p.sku) like lower(concat('%', cast(:q as String), '%'))
-                   or lower(p.barcode) like lower(concat('%', cast(:q as String), '%')))
+                   or lower(p.name) like lower(concat('%', cast(:q as String), '%')) escape '!'
+                   or lower(p.sku) like lower(concat('%', cast(:q as String), '%')) escape '!'
+                   or lower(p.barcode) like lower(concat('%', cast(:q as String), '%')) escape '!')
             """)
-    Page<Product> search(@Param("q") String q, @Param("activeOnly") boolean activeOnly, Pageable pageable);
+    Page<Product> searchEscaped(@Param("q") String q, @Param("activeOnly") boolean activeOnly, Pageable pageable);
 
     /** Active products at or below their low-stock threshold, most critical first. */
     @EntityGraph(attributePaths = "category")

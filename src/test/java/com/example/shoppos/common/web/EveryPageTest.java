@@ -216,4 +216,17 @@ class EveryPageTest {
         assertThat(open("/pos/search?q=EVERY-OLD", cashier)).contains("No products found");
         assertThat(open("/products?q=every-", admin)).contains("Every Tea").contains("Every Retired");
     }
+
+    @Test
+    void percentAndUnderscoreAreNormalCharactersInTheSearch() throws Exception {
+        Category category = categories.save(new Category("Search signs"));
+        for (String name : new String[]{"Juice 50% off", "Juice R_1", "Juice RX1", "Juice wow!"}) {
+            products.save(new Product(name, name, name, category, BigDecimal.ONE, BigDecimal.TEN, 9, 5, true));
+        }
+        for (String page : new String[]{"/products?q=", "/pos/search?q="}) {
+            assertThat(open(page + "R_1", admin)).contains("Juice R_1").doesNotContain("Juice RX1");
+            assertThat(open(page + "%", admin)).contains("Juice 50% off").doesNotContain("Juice RX1");
+            assertThat(open(page + "wow!", admin)).contains("Juice wow!").doesNotContain("Juice RX1");
+        }
+    }
 }
