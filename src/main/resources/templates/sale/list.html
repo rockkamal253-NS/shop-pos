@@ -20,7 +20,7 @@
             <label class="label" for="cashierId">Cashier</label>
             <select id="cashierId" class="input h-10 w-44" th:field="*{cashierId}">
                 <option value="">All cashiers</option>
-                <option th:each="c : ${cashiers}" th:value="${c.id}" th:text="${c.displayName}"></option>
+                <option dir="auto" th:each="c : ${cashiers}" th:value="${c.id}" th:text="${c.displayName}"></option>
             </select>
         </div>
         <div class="flex gap-2">
@@ -50,7 +50,7 @@
             <tr class="row-hover" th:each="s : ${page.content}">
                 <td class="td font-medium tabular-nums text-slate-800" th:text="${'#' + s.id}">#1</td>
                 <td class="td whitespace-nowrap text-slate-500" th:text="${@fmt.dateTime(s.createdAt)}">date</td>
-                <td class="td text-slate-700" th:text="${s.cashier.displayName}">Cashier</td>
+                <td class="td text-slate-700"><bdi th:text="${s.cashier.displayName}">Cashier</bdi></td>
                 <td class="td num tabular-nums" th:text="${s.itemCount}">0</td>
                 <td class="td">
                     <span class="badge badge-neutral"

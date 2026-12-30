@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.text.Bidi;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -23,6 +24,17 @@ public class FormatService {
 
     public FormatService(@Value("${app.currency}") String currency) {
         this.currency = currency;
+    }
+
+    /**
+     * For a name inside a sentence. A name that mixes Arabic and English gets two invisible marks around it,
+     * so it keeps its own order and does not mix with the words next to it. In a template use {@code <bdi>}.
+     */
+    public static String isolate(String text) {
+        if (text == null || !Bidi.requiresBidi(text.toCharArray(), 0, text.length())) {
+            return text;
+        }
+        return "\u2068" + text + "\u2069";
     }
 
     /** "1,234.50 EGP" */

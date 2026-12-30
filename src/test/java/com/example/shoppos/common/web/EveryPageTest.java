@@ -7,6 +7,8 @@ import com.example.shoppos.product.ProductRepository;
 import com.example.shoppos.sale.Cart;
 import com.example.shoppos.sale.PaymentMethod;
 import com.example.shoppos.sale.Sale;
+import com.example.shoppos.sale.SaleReturnForm;
+import com.example.shoppos.sale.SaleReturnService;
 import com.example.shoppos.sale.SaleService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
@@ -22,6 +24,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -51,6 +56,11 @@ class EveryPageTest {
     private static final Pattern ACTIVE_MENU_ITEM =
             Pattern.compile("<a (?=[^>]*bg-primary-50)[^>]*title=\"([^\"]+)\"");
 
+    /** Part of every name in this test, so a name can be found on a page. */
+    private static final String ARABIC = "\u0634\u0627\u064a \u0643\u0644\u0635\u0641\u062d\u0629";
+    /** Text between two tags, with the tag before it. */
+    private static final Pattern NAME_ON_PAGE = Pattern.compile("(<[^<>]*>)[^<>]*" + ARABIC);
+
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -62,6 +72,8 @@ class EveryPageTest {
     @Autowired
     private SaleService sales;
     @Autowired
+    private SaleReturnService returns;
+    @Autowired
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping mappings;
 
@@ -72,17 +84,29 @@ class EveryPageTest {
 
     @BeforeEach
     void setUp() {
-        admin = users.save(new User("every_admin", "x", "Every Admin", Role.ADMIN));
+        admin = users.save(new User("every_admin", "x", "Every Admin " + ARABIC, Role.ADMIN));
         cashier = users.save(new User("every_cashier", "x", "Every Cashier", Role.CASHIER));
-        Category category = categories.save(new Category("Every page"));
-        Product product = products.save(new Product("Every Tea", "EVERY-TEA", "EVERY-TEA", category,
+        Category category = categories.save(new Category("Every page " + ARABIC));
+        Product product = products.save(new Product("Every Tea " + ARABIC, "EVERY-TEA", "EVERY-TEA", category,
                 new BigDecimal("1.00"), new BigDecimal("2.00"), 9, 5, true));
         products.save(new Product("Every Retired", "EVERY-OLD", "EVERY-OLD", category,
                 new BigDecimal("1.00"), new BigDecimal("2.00"), 9, 5, false));
         Cart cart = new Cart();
-        cart.getItems().put(product.getId(), 1);
+        cart.getItems().put(product.getId(), 2);
         cart.setPaymentMethod(PaymentMethod.CARD);
         Sale sale = sales.completeSale(cart, admin);
+        SaleReturnForm.Line line = new SaleReturnForm.Line();
+        line.setSaleItemId(sale.getItems().get(0).getId());
+        line.setQuantity(1);
+        SaleReturnForm form = new SaleReturnForm();
+        form.setVersion(sale.getVersion());
+        form.setReason("Every reason " + ARABIC);
+        form.setLines(List.of(line));
+        UserPrincipal principal = new UserPrincipal(admin);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        returns.returnItems(sale.getId(), form, admin);
+        SecurityContextHolder.clearContext();
 
         pages.put("/account/password", "/account/password");
         pages.put("/admin/audit", "/admin/audit");
@@ -139,6 +163,28 @@ class EveryPageTest {
                         .isEqualTo(page.getKey().startsWith("/account") ? 0 : 1);
             }
         }
+    }
+
+    /** Without bdi, "100g" after an Arabic name is torn apart: the number moves to one side and the "g" to the other. */
+    @Test
+    void namesKeepTheirOwnOrderOnEveryPage() throws Exception {
+        pages.put("search on the register", "/pos/search?q=EVERY-TEA");
+        Map<String, Long> found = new TreeMap<>();
+        for (Map.Entry<String, String> page : pages.entrySet()) {
+            Matcher name = NAME_ON_PAGE.matcher(open(page.getValue(), admin));
+            long count = 0;
+            while (name.find()) {
+                count++;
+                assertThat(name.group(1)).as(page.getKey() + ": " + name.group())
+                        .matches("<bdi>|<option [^>]*dir=\"auto\".*");
+            }
+            found.put(page.getKey(), count);
+        }
+        // Without these counts the test would pass when the names never reach the page. Most pages also show the admin's name.
+        assertThat(found.get("/sales/{id}")).isGreaterThanOrEqualTo(5);
+        assertThat(found.get("/sales/{id}/receipt")).isGreaterThanOrEqualTo(3);
+        assertThat(found.get("search on the register")).isEqualTo(2);
+        assertThat(found.get("/products/new")).isEqualTo(2);
     }
 
     @Test

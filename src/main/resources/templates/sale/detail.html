@@ -20,8 +20,7 @@
             </span>
             <div>
                 <h2 class="text-base font-semibold text-slate-900" th:text="'Sale #' + ${sale.id}">Sale #1</h2>
-                <p class="text-xs text-slate-400"
-                   th:text="${@fmt.dateTime(sale.createdAt)} + ' &middot; Cashier: ' + ${sale.cashier.displayName}">date</p>
+                <p class="text-xs text-slate-400">[[${@fmt.dateTime(sale.createdAt)}]] &middot; Cashier: <bdi th:text="${sale.cashier.displayName}">Cashier</bdi></p>
             </div>
             <span th:if="${sale.isVoided()}" class="badge badge-danger">Voided</span>
             <span th:unless="${sale.isVoided()}" class="badge badge-success">Completed</span>
@@ -41,7 +40,7 @@
                   class="flex items-center gap-2"
                   th:data-confirm="${'Void sale #' + sale.id + '? Stock will be restored for all items.'}"
                   data-confirm-title="Void sale">
-                <input class="input" type="text" name="reason" required maxlength="255"
+                <input class="input" type="text" name="reason" dir="auto" required maxlength="255"
                        placeholder="Reason for void" aria-label="Reason for void">
                 <button type="submit" class="btn btn-danger shrink-0">
                     <svg th:replace="~{fragments/icons :: refresh('h-4 w-4')}"></svg>
@@ -54,9 +53,9 @@
     <div th:if="${sale.isVoided()}" class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
         <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
         <div class="text-xs leading-5">
-            <p class="font-semibold">This sale was voided by <span th:text="${sale.voidedBy != null} ? ${sale.voidedBy.displayName} : 'admin'"></span>
+            <p class="font-semibold">This sale was voided by <bdi th:text="${sale.voidedBy != null} ? ${sale.voidedBy.displayName} : 'admin'"></bdi>
                 on <span th:text="${@fmt.dateTime(sale.voidedAt)}"></span>.</p>
-            <p th:if="${sale.voidReason != null}" th:text="'Reason: ' + ${sale.voidReason}"></p>
+            <p th:if="${sale.voidReason != null}">Reason: <bdi th:text="${sale.voidReason}">reason</bdi></p>
             <p>Stock was restored for every item. You can see it in the stock movements of each product.</p>
         </div>
     </div>
@@ -82,7 +81,7 @@
                 <tbody>
                 <tr class="row-hover" th:each="item : ${sale.items}">
                     <td class="td">
-                        <span class="block font-medium text-slate-800" th:text="${item.productName}">Name</span>
+                        <span class="block font-medium text-slate-800"><bdi th:text="${item.productName}">Name</bdi></span>
                         <span class="block text-xs text-slate-400" th:text="'SKU: ' + ${item.productSku}">SKU</span>
                     </td>
                     <td class="td num" th:text="${@fmt.money(item.unitPrice)}">0.00</td>
@@ -147,15 +146,14 @@
                     <div>
                         <p class="text-sm font-medium text-slate-800"
                            th:text="'Return #' + ${ret.id} + ' &middot; ' + ${@fmt.dateTime(ret.createdAt)}">Return #1</p>
-                        <p class="text-xs text-slate-500"
-                           th:text="'By: ' + ${ret.returnedBy.displayName} + ' &middot; Reason: ' + ${ret.reason}">Details</p>
+                        <p class="text-xs text-slate-500">By: <bdi th:text="${ret.returnedBy.displayName}">Admin</bdi> &middot; Reason: <bdi th:text="${ret.reason}">Reason</bdi></p>
                     </div>
                     <span class="text-sm font-semibold tabular-nums text-danger-600"
                           th:text="'-' + ${@fmt.money(ret.refundAmount)}">0.00</span>
                 </div>
                 <ul class="mt-2 space-y-1 text-xs text-slate-600">
                     <li th:each="ri : ${ret.items}" class="flex flex-wrap items-center gap-2">
-                        <span class="tabular-nums font-medium" th:text="${ri.quantity} + ' x ' + ${ri.saleItem.productName}">1 x Item</span>
+                        <span class="tabular-nums font-medium">[[${ri.quantity}]] x <bdi th:text="${ri.saleItem.productName}">Item</bdi></span>
                         <span th:if="${ri.restocked}" class="badge badge-success">back to stock</span>
                         <span th:unless="${ri.restocked}" class="badge badge-neutral">not restocked</span>
                     </li>

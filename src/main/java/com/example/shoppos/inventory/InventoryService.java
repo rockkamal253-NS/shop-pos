@@ -2,6 +2,7 @@ package com.example.shoppos.inventory;
 
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.product.Product;
@@ -56,7 +57,7 @@ public class InventoryService {
         int newStock = product.getStockQuantity() + delta;
         if (newStock < 0) {
             throw new BusinessRuleException(
-                    "Adjustment would leave " + product.getName() + " with negative stock (current: "
+                    "Adjustment would leave " + FormatService.isolate(product.getName()) + " with negative stock (current: "
                             + product.getStockQuantity() + ").");
         }
         product.setStockQuantity(newStock);

@@ -2,6 +2,7 @@ package com.example.shoppos.sale;
 
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.inventory.InventoryService;
@@ -147,7 +148,7 @@ public class SaleReturnService {
             int remaining = sale.remainingQuantity(saleItem);
             if (qtyObj > remaining) {
                 throw new BusinessRuleException(
-                        "Cannot return " + qtyObj + " of \"" + saleItem.getProductName()
+                        "Cannot return " + qtyObj + " of \"" + FormatService.isolate(saleItem.getProductName())
                                 + "\" (" + remaining + " left to return).");
             }
             selected.add(new SelectedLine(saleItem, qtyObj, line.isRestock()));
@@ -175,7 +176,7 @@ public class SaleReturnService {
         for (SelectedLine line : selected) {
             if (line.restock() && !productMap.containsKey(line.saleItem().getProductId())) {
                 throw new BusinessRuleException(
-                        "Product \"" + line.saleItem().getProductName()
+                        "Product \"" + FormatService.isolate(line.saleItem().getProductName())
                                 + "\" no longer exists — stock cannot be restored.");
             }
         }

@@ -13,7 +13,7 @@
 
     <div class="receipt card bg-white p-5 text-xs leading-5">
         <div class="text-center">
-            <p class="text-base font-semibold tracking-wide text-slate-900" th:text="${shopName}">Shop</p>
+            <p class="text-base font-semibold tracking-wide text-slate-900"><bdi th:text="${shopName}">Shop</bdi></p>
             <p class="mt-0.5 text-slate-400">Sales receipt</p>
         </div>
 
@@ -22,7 +22,7 @@
         <div class="space-y-0.5 text-slate-500">
             <div class="flex justify-between"><span>Receipt #</span><span class="tabular-nums text-slate-700" th:text="${sale.id}">1</span></div>
             <div class="flex justify-between"><span>Date</span><span class="text-slate-700" th:text="${@fmt.dateTime(sale.createdAt)}">date</span></div>
-            <div class="flex justify-between"><span>Cashier</span><span class="text-slate-700" th:text="${sale.cashier.displayName}">cashier</span></div>
+            <div class="flex justify-between"><span>Cashier</span><span class="text-slate-700"><bdi th:text="${sale.cashier.displayName}">cashier</bdi></span></div>
             <div class="flex justify-between" th:if="${sale.isVoided()}">
                 <span class="font-semibold text-danger-600">VOIDED</span>
                 <span th:text="${@fmt.dateTime(sale.voidedAt)}"></span>
@@ -42,7 +42,7 @@
             <tbody>
             <tr th:each="item : ${sale.items}" class="align-top">
                 <td class="py-0.5 pr-2">
-                    <span class="block text-slate-800" th:text="${item.productName}">Item</span>
+                    <span class="block text-slate-800"><bdi th:text="${item.productName}">Item</bdi></span>
                     <span class="block text-slate-400 tabular-nums"
                           th:text="${@fmt.moneyPlain(item.unitPrice)} + ' x ' + ${item.quantity} + '  (' + ${item.productSku} + ')'">0.00</span>
                 </td>
@@ -94,8 +94,7 @@
                     <span th:text="${@fmt.dateTime(ret.createdAt)}">date</span>
                     <span class="tabular-nums text-danger-600" th:text="'-' + ${@fmt.money(ret.refundAmount)}">0.00</span>
                 </div>
-                <div class="pl-2 text-slate-500" th:each="ri : ${ret.items}"
-                     th:text="${ri.quantity} + ' x ' + ${ri.saleItem.productName}">1 x Item</div>
+                <div class="pl-2 text-slate-500" th:each="ri : ${ret.items}">[[${ri.quantity}]] x <bdi th:text="${ri.saleItem.productName}">Item</bdi></div>
             </div>
             <div class="mt-2 flex justify-between border-t border-dashed border-slate-300 pt-2 text-sm font-semibold text-slate-900">
                 <span>Net paid</span>

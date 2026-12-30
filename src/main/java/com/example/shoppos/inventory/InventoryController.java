@@ -1,5 +1,6 @@
 package com.example.shoppos.inventory;
 
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductService;
@@ -66,7 +67,7 @@ public class InventoryController {
         }
         try {
             Product product = inventory.adjust(form, currentUser.getCurrent(principal));
-            ra.addFlashAttribute("toastSuccess", "Stock adjusted for \"" + product.getName()
+            ra.addFlashAttribute("toastSuccess", "Stock adjusted for \"" + FormatService.isolate(product.getName())
                     + "\". New quantity: " + product.getStockQuantity() + ".");
             return "redirect:/inventory/movements?productId=" + product.getId();
         } catch (BusinessRuleException e) {

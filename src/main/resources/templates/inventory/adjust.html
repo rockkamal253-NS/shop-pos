@@ -15,7 +15,7 @@
 
         <div th:if="${selected}" class="card mb-4 flex items-center justify-between gap-4 px-4 py-3">
             <div class="min-w-0 break-words">
-                <p class="font-medium text-slate-800" th:text="${selected.name}">Product</p>
+                <p class="font-medium text-slate-800"><bdi th:text="${selected.name}">Product</bdi></p>
                 <p class="text-xs text-slate-400" th:text="${selected.sku} + ' &middot; ' + ${selected.barcode}">SKU</p>
             </div>
             <div class="flex items-center gap-4">
@@ -38,7 +38,7 @@
                 <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
                     <svg th:replace="~{fragments/icons :: barcode('h-5 w-5')}"></svg>
                 </span>
-                <input id="product-search" type="text" name="q" th:value="${q}" maxlength="100"
+                <input id="product-search" type="text" name="q" dir="auto" th:value="${q}" maxlength="100"
                        aria-label="Scan barcode or search the product" autocomplete="off" autofocus
                        class="input h-12 pl-11 text-base" placeholder="Scan barcode or search the product&hellip;"
                        th:attr="hx-get=@{/inventory/adjust}" hx-trigger="input changed delay:300ms"
@@ -65,7 +65,7 @@
                         <tbody>
                         <tr class="row-hover" th:each="p : ${results.content}">
                             <td class="td">
-                                <span class="block font-medium text-slate-800" th:text="${p.name}">Name</span>
+                                <span class="block font-medium text-slate-800"><bdi th:text="${p.name}">Name</bdi></span>
                                 <span class="block text-xs text-slate-400" th:text="${p.sku} + ' &middot; ' + ${p.barcode}">SKU</span>
                                 <span th:if="${!p.active}" class="badge badge-neutral">Inactive</span>
                             </td>
@@ -133,7 +133,7 @@
 
                 <div>
                     <label class="label" th:for="note">Reason</label>
-                    <textarea class="input" rows="2" th:field="*{note}"
+                    <textarea class="input" rows="2" dir="auto" th:field="*{note}"
                               th:classappend="${#fields.hasErrors('note')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'"
                               placeholder="e.g. Weekly delivery from supplier, damaged in transit, shelf recount&hellip;"></textarea>
                     <span class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></span>

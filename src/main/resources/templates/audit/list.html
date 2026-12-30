@@ -65,13 +65,10 @@
                              targetText=${hasLabel ? e.targetLabel : (hasId ? ((e.targetType != null and !e.targetType.isBlank() ? e.targetType : 'TARGET') + ' #' + e.targetId) : '—')}">
                     <a th:if="${e.targetType == 'SALE' and hasId}"
                        th:href="@{/sales/{id}(id=${e.targetId})}"
-                       class="text-primary-600 hover:underline"
-                       th:text="${targetText}">Sale #1</a>
-                    <span th:unless="${e.targetType == 'SALE' and hasId}"
-                          th:text="${targetText}">Target</span>
+                       class="text-primary-600 hover:underline"><bdi th:text="${targetText}">Sale #1</bdi></a>
+                    <span th:unless="${e.targetType == 'SALE' and hasId}"><bdi th:text="${targetText}">Target</bdi></span>
                 </td>
-                <td class="td text-slate-500"
-                    th:text="${e.details != null and !e.details.isBlank()} ? ${e.details} : '—'">Details</td>
+                <td class="td text-slate-500"><bdi th:text="${e.details != null and !e.details.isBlank()} ? ${e.details} : '—'">Details</bdi></td>
             </tr>
             </tbody>
         </table>
