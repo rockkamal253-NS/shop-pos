@@ -105,6 +105,17 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Browser tests of the register, in a real Chrome. Versions come from Spring Boot. -->
+        <dependency>
+            <groupId>org.seleniumhq.selenium</groupId>
+            <artifactId>selenium-chrome-driver</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.seleniumhq.selenium</groupId>
+            <artifactId>selenium-support</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -129,6 +140,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
+                    <environmentVariables>
+                        <!-- Selenium sends usage statistics unless it is told not to. -->
+                        <SE_AVOID_STATS>true</SE_AVOID_STATS>
+                    </environmentVariables>
                 </configuration>
             </plugin>
             <!-- Test coverage: report in target/site/jacoco. The build fails when coverage drops below the limits. -->
