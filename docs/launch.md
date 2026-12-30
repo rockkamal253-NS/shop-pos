@@ -34,6 +34,7 @@ PROD_DB_URL=jdbc:postgresql://localhost:5432/shoppos
 PROD_DB_USER=shoppos
 PROD_DB_PASSWORD=your_password_here
 APP_ADMIN_PASSWORD=your_first_admin_password
+APP_SECURITY_CODEKEY=your_long_random_key_here
 APP_SHOPNAME=Name on the receipt
 SERVER_ADDRESS=127.0.0.1
 SERVER_PORT=8080
@@ -42,6 +43,8 @@ SERVER_PORT=8080
 - `APP_ADMIN_PASSWORD` needs 12 or more characters and must not contain the username. With a missing or weak one the
   app stops again, and the last lines of the log say why. The first admin is called `admin`, or what
   `APP_ADMIN_USERNAME` says.
+- `APP_SECURITY_CODEKEY` protects the login codes of admins ([security.md](security.md#login-code-for-admins)). Make it once
+  with `openssl rand -base64 32` and never change it. Keep a copy in a safe place, not next to the backups.
 - `APP_SHOPNAME` is printed on every receipt. Without it the receipt says "Corner Store".
 - `SERVER_ADDRESS=127.0.0.1` lets only the reverse proxy on the same server reach the app. Without it the app
   answers the whole network without HTTPS.
@@ -80,7 +83,8 @@ because browsers do not send the secure login cookie back.
 2. **Categories** first, then **Products**: every product needs a category. The stock you type for a new product is
    recorded as its first stock movement.
 3. **Users**: one account for each cashier, and a spare admin account.
-4. Make one small sale, look at the receipt, and void the sale.
+4. **Login code**: each admin turns it on, with "Turn on the login code" on the dashboard, and writes down the backup codes.
+5. Make one small sale, look at the receipt, and void the sale.
 
 ## 6. Before the first real day
 
@@ -90,3 +94,16 @@ backup is known". Three things are easy to forget:
 - Keep the private backup key and its password in two safe places. Without them the backups cannot be opened.
 - Set `APP_BACKUP_STATUSFILE` in `/etc/shoppos.env`, so the dashboard learns when the last good backup was made.
 - Run the backup as its own system user, not as `shoppos`.
+
+## Nobody can sign in
+
+The only admin lost the phone and the backup codes, or `APP_SECURITY_CODEKEY` is lost. Somebody who can open the
+database turns the login code off by hand. The password is still needed:
+
+```sql
+DELETE FROM login_backup_codes WHERE user_id = (SELECT id FROM users WHERE username = 'admin');
+DELETE FROM login_codes WHERE user_id = (SELECT id FROM users WHERE username = 'admin');
+```
+
+Then sign in and turn it on again. With a second admin this is not needed: they press "Turn off login code" on the
+Users page.

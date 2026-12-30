@@ -39,7 +39,8 @@ flowchart LR
         uc19(["UC19 Close the day"])
         uc20(["UC20 Return items"])
         uc21(["UC21 Read the audit log"])
-        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19 ~~~ uc20 ~~~ uc21
+        uc22(["UC22 Login code"])
+        uc10 ~~~ uc11 ~~~ uc12 ~~~ uc13 ~~~ uc14 ~~~ uc15 ~~~ uc16 ~~~ uc17 ~~~ uc18 ~~~ uc19 ~~~ uc20 ~~~ uc21 ~~~ uc22
     end
 
     cashier --- reg
@@ -80,6 +81,7 @@ discount (cashiers are capped at 20% by default; the dev profile raises the cap 
 | UC19 | Close the day | `GET/POST /admin/reports/closing?date=` | Live cash/card sales and refunds for a day, per-cashier breakdown (before voids and returns), void list, return list, and a form to enter starting cash and counted cash to save a permanent closing | Admin only; one closing per calendar day (never edited or deleted); future dates refused; refunds count on the day of the void or return; closing today stops sales, voids and returns until midnight, and the page warns about it |
 | UC20 | Return items | `GET/POST /sales/{id}/return` | Admin returns some or all units of a completed sale, choosing per line whether each returns to stock, with a required reason | Admin only (URL rule and `@PreAuthorize`); within `app.return-window-days` (default 14); cumulative refund formula shares discounts without cent drift; stale sale version refused; refused when today is closed; recorded in `audit_log` as `SALE_RETURNED` |
 | UC21 | Read the audit log | `GET /admin/audit` | Read-only list of recorded audit events (50 per page, newest first), filtered by date range, exact username and action | Admin only; no edits or deletes; invalid filters or reversed dates show a plain message with no rows; sale targets link to `/sales/{id}` |
+| UC22 | Protect the own account with a login code | `GET /account/code`, `POST /account/code/start`, `/on`, `/backup`, `/off`; at the sign-in `/login/code` | Turn the code on with a key typed into an authenticator app, get 10 backup codes, turn it off | Admin only; optional; another admin can turn it off (`POST /admin/users/{id}/code-off`); see [security.md](security.md#login-code-for-admins) |
 
 ## Password policy (UC8, UC17)
 

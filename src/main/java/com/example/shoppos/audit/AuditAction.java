@@ -11,6 +11,12 @@ public enum AuditAction {
     USER_ENABLED,
     USER_DISABLED,
     PASSWORD_CHANGED,
+    LOGIN_CODE_ON,
+    LOGIN_CODE_OFF,
+    /** The password was right and the code was wrong: somebody may know the password. */
+    LOGIN_CODE_FAILED,
+    LOGIN_BACKUP_CODE_USED,
+    LOGIN_BACKUP_CODES_RENEWED,
     /** Taken out of the cart, or its quantity lowered, before the sale was finished. */
     CART_ITEM_REMOVED,
     CART_CLEARED,

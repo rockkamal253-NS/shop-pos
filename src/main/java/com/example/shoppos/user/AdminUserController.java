@@ -23,14 +23,17 @@ public class AdminUserController {
     private static final Logger audit = LoggerFactory.getLogger("shoppos.audit");
 
     private final UserAdminService userAdminService;
+    private final LoginCodeService loginCodes;
 
-    public AdminUserController(UserAdminService userAdminService) {
+    public AdminUserController(UserAdminService userAdminService, LoginCodeService loginCodes) {
         this.userAdminService = userAdminService;
+        this.loginCodes = loginCodes;
     }
 
     @GetMapping
     public String listUsers(@AuthenticationPrincipal UserPrincipal principal, Model model) {
         model.addAttribute("users", userAdminService.listUsers());
+        model.addAttribute("usersWithCode", loginCodes.usersWithCode());
         model.addAttribute("roles", Role.values());
         model.addAttribute("currentUserId", principal != null ? principal.getId() : null);
         return "admin/users";
@@ -68,6 +71,16 @@ public class AdminUserController {
         String actor = LogSanitizer.safe(principal.getUsername());
         audit.info("Admin action: '{}' reset the password of user id {}", actor, id);
         redirectAttributes.addFlashAttribute("toastSuccess", "Password updated.");
+        return "redirect:/admin/users";
+    }
+
+    /** For an admin who lost the phone and the backup codes. */
+    @PostMapping("/{id}/code-off")
+    public String turnOffLoginCode(@AuthenticationPrincipal UserPrincipal principal, @PathVariable("id") Long id,
+                                   RedirectAttributes redirectAttributes) {
+        loginCodes.turnOffFor(principal.getId(), id);
+        audit.info("Admin action: '{}' turned off the login code of user id {}", LogSanitizer.safe(principal.getUsername()), id);
+        redirectAttributes.addFlashAttribute("toastSuccess", "Login code turned off.");
         return "redirect:/admin/users";
     }
 

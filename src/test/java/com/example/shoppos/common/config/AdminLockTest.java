@@ -15,6 +15,7 @@ import com.example.shoppos.report.ProfitReportService;
 import com.example.shoppos.sale.SaleReturnForm;
 import com.example.shoppos.sale.SaleReturnService;
 import com.example.shoppos.sale.SaleService;
+import com.example.shoppos.user.LoginCodeService;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.UserAdminService;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -66,6 +67,8 @@ class AdminLockTest {
     @Autowired
     private UserAdminService users;
     @Autowired
+    private LoginCodeService loginCodes;
+    @Autowired
     private DashboardService dashboard;
     @Autowired
     private BackupStatusService backups;
@@ -95,6 +98,9 @@ class AdminLockTest {
         actions.put("create user", () -> users.createUser("locktest", "Lock", "x", Role.ADMIN));
         actions.put("reset password", () -> users.resetPassword(null, -1L, "x"));
         actions.put("disable user", () -> users.setEnabled(null, -1L, false));
+        actions.put("login code status", () -> loginCodes.status(-1L));
+        actions.put("users with a login code", () -> loginCodes.usersWithCode());
+        actions.put("login code off", () -> loginCodes.turnOffFor(null, -1L));
         actions.put("dashboard", () -> dashboard.stats());
         actions.put("backup status", () -> backups.status());
         actions.put("profit report", () -> profit.report(null, null));

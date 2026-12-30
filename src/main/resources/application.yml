@@ -45,6 +45,8 @@ app:
     max-login-attempts: 5
     lock-minutes: 10
     max-tracked-usernames: 10000
+    # Protects the login codes of admins in the database. Empty = nobody can turn a login code on. See docs/launch.md.
+    code-key: ""
   admin:
     # Seeded at startup (BCrypt-encoded) only if the username does not exist yet.
     # Override via environment variables APP_ADMIN_USERNAME / APP_ADMIN_PASSWORD in production.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login code — ShopPOS</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="flex min-h-screen items-center justify-center bg-slate-50 font-sans text-sm text-slate-800">
+<main class="w-full max-w-sm px-4">
+    <div class="mb-8 flex flex-col items-center gap-2.5">
+        <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-600 text-white">
+            <svg th:replace="~{fragments/icons :: pos('h-6 w-6')}"></svg>
+        </span>
+        <h1 class="text-xl font-semibold text-slate-900">ShopPOS</h1>
+        <p class="text-slate-500">Type the code from your phone</p>
+    </div>
+
+    <div class="card p-6">
+        <div th:if="${errorMessage}"
+             class="mb-4 flex items-start gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2.5 text-danger-700">
+            <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5')}"></svg>
+            <span th:text="${errorMessage}">Error</span>
+        </div>
+        <form th:action="@{/login/code}" method="post" class="space-y-4">
+            <div>
+                <label class="label" for="code">Login code</label>
+                <input class="input" type="text" id="code" name="code" maxlength="20"
+                       autocomplete="one-time-code" autocapitalize="off" spellcheck="false" autofocus required>
+                <p class="mt-1 text-xs text-slate-400">The 6 digits from your authenticator app. No phone? Type a backup code.</p>
+            </div>
+            <button type="submit" class="btn btn-primary w-full">Continue</button>
+            <a th:href="@{/login}" class="btn btn-secondary w-full">Back</a>
+        </form>
+    </div>
+
+    <p class="mt-6 text-center text-xs text-slate-400">ShopPOS — internal staff tool</p>
+</main>
+</body>
+</html>

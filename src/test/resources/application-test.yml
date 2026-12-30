@@ -11,6 +11,8 @@ spring:
 app:
   currency: EGP
   shop-name: Test Store
+  security:
+    code-key: test-key-for-login-codes-not-secret
   admin:
     username: admin
     password: admin123

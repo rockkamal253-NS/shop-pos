@@ -108,6 +108,7 @@ class EveryPageTest {
         returns.returnItems(sale.getId(), form, admin);
         SecurityContextHolder.clearContext();
 
+        pages.put("/account/code", "/account/code");
         pages.put("/account/password", "/account/password");
         pages.put("/admin/audit", "/admin/audit");
         pages.put("/admin/dashboard", "/admin/dashboard");
@@ -146,7 +147,7 @@ class EveryPageTest {
             }
         });
         // A redirect, a part of a page, and the page for visitors.
-        addresses.removeAll(Set.of("/", "/pos/search", "/login"));
+        addresses.removeAll(Set.of("/", "/pos/search", "/login", "/login/code"));
         assertThat(pages.keySet()).as("add a new page to the list in setUp").isEqualTo(addresses);
     }
 
