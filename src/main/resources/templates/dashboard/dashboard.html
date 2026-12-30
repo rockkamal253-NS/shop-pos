@@ -44,6 +44,21 @@
                 </p>
                 <p th:if="${check.totals.size() > 10}">Only the first 10 are shown.</p>
             </div>
+            <div th:unless="${check.history.isEmpty()}" class="mt-2">
+                <p class="font-semibold" th:text="|Items that differ between the sales and the stock history: ${check.history.size()}|">Items</p>
+                <p th:each="d, i : ${check.history}" th:if="${i.index < 10}">
+                    <a th:href="@{/inventory/movements(productId=${d.productId})}" class="hover:underline"><bdi th:text="${d.productName}">Name</bdi></a>:
+                    <span th:text="|${d.reference}, sales ${d.inSales}, stock history ${d.inHistory}|">sale</span>
+                </p>
+                <p th:if="${check.history.size() > 10}">Only the first 10 are shown.</p>
+            </div>
+            <div th:unless="${check.days.isEmpty()}" class="mt-2">
+                <p class="font-semibold" th:text="|Closed days that changed after the closing: ${check.days.size()}|">Days</p>
+                <p th:each="d, i : ${check.days}" th:if="${i.index < 10}">
+                    <a th:href="@{/admin/reports/closing(date=${d})}" class="hover:underline" th:text="${d}">Day</a>
+                </p>
+                <p th:if="${check.days.size() > 10}">Only the first 10 are shown.</p>
+            </div>
         </div>
     </div>
 

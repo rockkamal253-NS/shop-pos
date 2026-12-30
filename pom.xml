@@ -139,7 +139,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
+                    <!-- Another zone than the shop, as on GitHub, so that a time zone mistake is found on every computer. -->
+                    <argLine>@{argLine} -Duser.timezone=UTC -javaagent:${org.mockito:mockito-core:jar}</argLine>
                     <environmentVariables>
                         <!-- Selenium sends usage statistics unless it is told not to. -->
                         <SE_AVOID_STATS>true</SE_AVOID_STATS>

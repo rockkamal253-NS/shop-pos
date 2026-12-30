@@ -2,6 +2,7 @@ package com.example.shoppos.report;
 
 import com.example.shoppos.day.DayClosing;
 import com.example.shoppos.AsAdmin;
+import com.example.shoppos.HistoryLock;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
@@ -94,15 +95,15 @@ class ClosedDayTest {
 
     @AfterEach
     void openTheDaysAgain() {
-        jdbc.update("delete from day_closings");
+        HistoryLock.without(jdbc, () -> jdbc.update("delete from day_closings"));
     }
 
     @Test
     void afterClosingTodayNothingIsSoldVoidedOrReturned() {
         Sale saleOfToday = sell(tea);
         Sale olderSale = sell(tea);
-        jdbc.update("update sales set created_at = ? where id = ?",
-                Timestamp.valueOf(today.minusDays(1).atTime(12, 0)), olderSale.getId());
+        HistoryLock.without(jdbc, () -> jdbc.update("update sales set created_at = ? where id = ?",
+                Timestamp.valueOf(today.minusDays(1).atTime(12, 0)), olderSale.getId()));
         close();
 
         assertThatThrownBy(() -> sell(rice)).isInstanceOf(BusinessRuleException.class).hasMessageContaining(TODAY_CLOSED);
