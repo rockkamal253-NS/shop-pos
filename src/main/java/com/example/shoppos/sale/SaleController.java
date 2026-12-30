@@ -63,7 +63,9 @@ public class SaleController {
 
     @GetMapping("/sales/{id}")
     public String detail(@PathVariable Long id, Model model) {
-        model.addAttribute("sale", sales.get(id));
+        Sale sale = sales.get(id);
+        model.addAttribute("sale", sale);
+        model.addAttribute("dayClosed", sales.isDayClosed(sale));
         return "sale/detail";
     }
 

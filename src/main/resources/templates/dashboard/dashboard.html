@@ -16,6 +16,37 @@
         </p>
     </div>
 
+    <!-- Self-check -->
+    <div th:if="${check != null and check.failed}" role="alert"
+         class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="font-medium" th:text="|The self-check could not be finished: ${@fmt.dateTime(check.checkedAt)}. See the application log.|">Failed</p>
+    </div>
+    <div th:if="${check != null and check.hasDifferences()}" role="alert"
+         class="card mb-4 flex items-start gap-2.5 border-danger-500/40 bg-danger-50 p-4 text-danger-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <div class="min-w-0 text-xs leading-5">
+            <p class="text-sm font-semibold">Some numbers do not add up</p>
+            <p>Checked on [[${@fmt.dateTime(check.checkedAt)}]]. Nothing was changed. Find the cause before you correct anything.</p>
+            <div th:unless="${check.stock.isEmpty()}" class="mt-2">
+                <p class="font-semibold" th:text="|Products whose stock is not the sum of its movements: ${check.stock.size()}|">Products</p>
+                <p th:each="d, i : ${check.stock}" th:if="${i.index < 10}">
+                    <a th:href="@{/inventory/movements(productId=${d.productId})}" class="hover:underline"><bdi th:text="${d.productName}">Name</bdi></a>:
+                    <span th:text="|stock ${d.stock}, movements ${d.movementSum}|">stock</span>
+                </p>
+                <p th:if="${check.stock.size() > 10}">Only the first 10 are shown.</p>
+            </div>
+            <div th:unless="${check.totals.isEmpty()}" class="mt-2">
+                <p class="font-semibold" th:text="|Sales whose total is not their lines minus the discount: ${check.totals.size()}|">Sales</p>
+                <p th:each="d, i : ${check.totals}" th:if="${i.index < 10}">
+                    <a th:href="@{/sales/{id}(id=${d.saleId})}" class="hover:underline" th:text="|Sale #${d.saleId}|">Sale</a>:
+                    <span th:text="|total ${@fmt.money(d.total)}, lines minus discount ${@fmt.money(d.expectedTotal)}|">total</span>
+                </p>
+                <p th:if="${check.totals.size() > 10}">Only the first 10 are shown.</p>
+            </div>
+        </div>
+    </div>
+
     <!-- Stat cards -->
     <div class="grid gap-4 md:grid-cols-3">
         <div class="card p-5">

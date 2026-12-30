@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -110,6 +111,28 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             order by s.voidedAt asc, s.id asc
             """)
     List<Sale> findVoidedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Sales whose total is not the sum of their lines minus the discount. */
+    @Query("""
+            select s.id as saleId, s.total as total,
+                   coalesce(sum(i.lineTotal), 0) - s.discountAmount as expectedTotal
+            from Sale s left join s.items i
+            group by s.id, s.total, s.discountAmount
+            having s.total <> coalesce(sum(i.lineTotal), 0) - s.discountAmount
+            order by s.id
+            """)
+    List<TotalDifference> findTotalDifferences();
+
+    interface TotalDifference {
+        Long getSaleId();
+
+        BigDecimal getTotal();
+
+        BigDecimal getExpectedTotal();
+    }
+
+    @Query("select count(c) from DayClosing c where c.businessDate = :date")
+    long countClosings(@Param("date") LocalDate date);
 
     interface PaymentMethodSummary {
         PaymentMethod getPaymentMethod();

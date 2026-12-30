@@ -16,7 +16,8 @@ public enum AuditAction {
     PRODUCT_CREATED,
     PRODUCT_UPDATED,
     PRODUCT_DELETED,
-    STOCK_ADJUSTED;
+    STOCK_ADJUSTED,
+    SELF_CHECK_FAILED;
 
     public String label() {
         String lower = name().toLowerCase(Locale.ROOT).replace('_', ' ');

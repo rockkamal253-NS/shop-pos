@@ -185,6 +185,7 @@ inserts rows; the one exception is the nightly purge of old login rows.
 | `SALE_RETURNED` (refund, payment, units, restocked and reason) | `SaleReturnService.returnItems` |
 | `PRODUCT_CREATED`, `PRODUCT_UPDATED` (old -> new value of each changed field), `PRODUCT_DELETED` | `ProductService` |
 | `STOCK_ADJUSTED` (type, delta, new stock, note) | `InventoryService.adjust` |
+| `SELF_CHECK_FAILED` (number of products and sales that do not add up) | `SelfCheckJob`, as `system` |
 
 - Each row has the time, the acting username and id (or `system`), the action, the target (type, id,
   label) and short details. No passwords, no client IP.
