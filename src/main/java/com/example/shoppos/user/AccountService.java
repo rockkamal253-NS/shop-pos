@@ -8,8 +8,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.BindingResult;
 
+import java.util.Optional;
+
 @Service
 public class AccountService {
+
+    private static final String LOCKED = "Account is temporarily locked. Try again later.";
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -26,27 +30,36 @@ public class AccountService {
         this.auditService = auditService;
     }
 
+    /** Checks the password of a signed-in user again. Wrong tries count like at the sign-in. Empty = right. */
+    public Optional<String> passwordProblem(User user, String password) {
+        boolean trusted = TrustedBrowser.check(user.getId(), user.getPassword());
+        if (loginAttemptService.isLocked(user.getUsername(), user.getRole(), trusted)) {
+            return Optional.of(LOCKED);
+        }
+        if (passwordEncoder.matches(password != null ? password : "", user.getPassword())) {
+            return Optional.empty();
+        }
+        boolean limitReached = loginAttemptService.loginFailed(user.getUsername(), trusted);
+        auditService.recordLogin(AuditAction.LOGIN_FAILED, user.getUsername());
+        if (limitReached) {
+            auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, user.getUsername());
+        }
+        return Optional.of("Current password is incorrect.");
+    }
+
     /** On success {@code user} gets the new hash too, because the caller keeps this browser signed in with it. */
     @Transactional
     public boolean changePassword(User user, PasswordChangeForm form, BindingResult binding) {
-        boolean trusted = TrustedBrowser.check(user.getId(), user.getPassword());
-        if (loginAttemptService.isLocked(user.getUsername(), user.getRole(), trusted)) {
-            binding.rejectValue("currentPassword", "account.locked", "Account is temporarily locked. Try again later.");
-            return false;
+        Optional<String> problem = passwordProblem(user, form.getCurrentPassword());
+        if (problem.isPresent()) {
+            boolean locked = LOCKED.equals(problem.get());
+            binding.rejectValue("currentPassword", locked ? "account.locked" : "currentPassword.incorrect", problem.get());
+            if (locked) {
+                return false;
+            }
         }
-
-        String currentPassword = form.getCurrentPassword() != null ? form.getCurrentPassword() : "";
         String newPassword = form.getNewPassword() != null ? form.getNewPassword() : "";
         String confirmPassword = form.getConfirmPassword() != null ? form.getConfirmPassword() : "";
-
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            boolean limitReached = loginAttemptService.loginFailed(user.getUsername(), trusted);
-            auditService.recordLogin(AuditAction.LOGIN_FAILED, user.getUsername());
-            if (limitReached) {
-                auditService.recordLogin(AuditAction.LOGIN_LIMIT_REACHED, user.getUsername());
-            }
-            binding.rejectValue("currentPassword", "currentPassword.incorrect", "Current password is incorrect.");
-        }
 
         if (newPassword.length() < 8 || newPassword.length() > 72) {
             if (!binding.hasFieldErrors("newPassword")) {

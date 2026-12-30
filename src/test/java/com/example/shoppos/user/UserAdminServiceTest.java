@@ -46,7 +46,8 @@ class UserAdminServiceTest {
         passwordEncoder = new BCryptPasswordEncoder();
         Clock clock = Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneId.of("UTC"));
         loginAttemptService = new LoginAttemptService(clock, 5, 10);
-        userAdminService = new UserAdminService(userRepository, passwordEncoder, loginAttemptService, userSessionService, auditService);
+        userAdminService = new UserAdminService(userRepository, passwordEncoder, loginAttemptService,
+                new LoginCodeAttempts(java.time.Clock.systemUTC(), 10), userSessionService, auditService);
     }
 
     private User createUser(Long id, String username, String rawPassword, String displayName, Role role, boolean enabled) {

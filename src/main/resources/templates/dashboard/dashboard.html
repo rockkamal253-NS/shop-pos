@@ -16,6 +16,16 @@
         </p>
     </div>
 
+    <!-- Login code -->
+    <div th:if="${loginCode != null and ((loginCode.available and !loginCode.on) or loginCode.fewBackupCodes())}"
+         class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="font-medium">
+            <span th:text="${loginCode.on} ? |You have ${loginCode.backupCodesLeft} backup codes left.| : 'Your account is protected by a password only.'">Text</span>
+            <a th:href="@{/account/code}" class="hover:underline" th:text="${loginCode.on} ? 'Make new ones' : 'Turn on the login code'">Link</a>
+        </p>
+    </div>
+
     <!-- Self-check -->
     <div th:if="${check != null and check.failed}" role="alert"
          class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">

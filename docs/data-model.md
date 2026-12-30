@@ -1,7 +1,7 @@
 # Data model
 
-Eleven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing), `V10__day_lock.sql` (`day_lock`), `V11__sale_rules.sql` (rules against impossible sales), `V12__lock_sales.sql` (PostgreSQL only, like V9: locks sales, returns and closings, and makes SKU, barcode and category name unique in any letters). Hibernate only validates the schema
+Thirteen tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing), `V10__day_lock.sql` (`day_lock`), `V11__sale_rules.sql` (rules against impossible sales), `V12__lock_sales.sql` (PostgreSQL only, like V9: locks sales, returns and closings, and makes SKU, barcode and category name unique in any letters), `V13__login_codes.sql` (`login_codes`, `login_backup_codes`). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -16,6 +16,8 @@ erDiagram
     categories ||--o{ products : "groups"
     products ||--o{ sale_items : "sold as"
     products ||--o{ stock_movements : "changes stock of"
+    users ||--o| login_codes : "signs in with (user_id)"
+    users ||--o{ login_backup_codes : "has"
     sales ||--|{ sale_items : "contains"
     sales ||--o{ sale_returns : "has returns"
     sale_returns ||--|{ sale_return_items : "contains"
@@ -29,6 +31,17 @@ erDiagram
         varchar role "ADMIN or CASHIER"
         boolean enabled
         timestamp created_at
+    }
+    login_codes {
+        bigint user_id PK
+        varchar secret "encrypted"
+        bigint last_step "each code works once"
+        timestamp created_at
+    }
+    login_backup_codes {
+        bigint id PK
+        bigint user_id FK
+        varchar code_hash "deleted when used"
     }
     categories {
         bigint id PK

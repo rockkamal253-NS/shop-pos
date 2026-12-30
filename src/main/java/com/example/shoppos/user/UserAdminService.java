@@ -19,17 +19,20 @@ public class UserAdminService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
+    private final LoginCodeAttempts codeAttempts;
     private final UserSessionService sessions;
     private final AuditService auditService;
 
     public UserAdminService(UserRepository users,
                             PasswordEncoder passwordEncoder,
                             LoginAttemptService loginAttemptService,
+                            LoginCodeAttempts codeAttempts,
                             UserSessionService sessions,
                             AuditService auditService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
+        this.codeAttempts = codeAttempts;
         this.sessions = sessions;
         this.auditService = auditService;
     }
@@ -84,6 +87,7 @@ public class UserAdminService {
         users.save(target);
         auditService.record(AuditAction.USER_PASSWORD_RESET, "USER", target.getId(), null, null);
         loginAttemptService.loginSucceeded(target.getUsername());
+        codeAttempts.clear(target.getId());
         sessions.expireSessionsAfterCommit(target.getUsername());
     }
 

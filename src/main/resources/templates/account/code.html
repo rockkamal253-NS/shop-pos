@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout('Login code', ~{::#page-content})}">
+<head><title>Login code</title></head>
+<body>
+<div id="page-content" class="mx-auto max-w-lg space-y-4">
+
+    <div>
+        <a th:href="@{/}" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
+            <svg th:replace="~{fragments/icons :: arrow-left('h-4 w-4')}"></svg>
+            Back to dashboard
+        </a>
+    </div>
+
+    <div th:if="${problem}" role="alert"
+         class="flex items-start gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2.5 text-danger-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <span th:text="${problem}">Problem</span>
+    </div>
+
+    <!-- Shown once: only their hashes are saved -->
+    <div th:if="${backupCodes}" class="card border-warning-500/40 p-6 space-y-3">
+        <h2 class="text-base font-semibold text-slate-900">Your backup codes</h2>
+        <p class="text-sm text-slate-500">Write them down now and keep them away from this computer. You cannot see them again.
+            Each code works once, when you do not have your phone.</p>
+        <ul class="grid grid-cols-2 gap-2 text-base font-semibold tabular-nums tracking-wide text-slate-900">
+            <li th:each="c : ${backupCodes}" th:text="${c}">AAAAA-BBBBB</li>
+        </ul>
+    </div>
+
+    <!-- Off -->
+    <div th:if="${!status.on and secret == null}" class="card p-6 space-y-4">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900">The login code is off</h2>
+            <p class="text-sm text-slate-500">With it, a stolen password is not enough to sign in. After the password you type
+                6 digits from an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.</p>
+        </div>
+        <p th:unless="${status.available}" class="text-sm font-medium text-warning-700">
+            Login codes are not set up on this server yet. See docs/launch.md, "Settings".</p>
+        <form th:if="${status.available}" th:action="@{/account/code/start}" method="post" class="space-y-4">
+            <div>
+                <label class="label" for="password">Current password</label>
+                <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-full">Start</button>
+        </form>
+    </div>
+
+    <!-- Being turned on -->
+    <div th:if="${!status.on and secret != null}" class="card p-6 space-y-4">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900">Add ShopPOS to your phone</h2>
+            <p class="text-sm text-slate-500">1. In your authenticator app, add an account and choose "Enter a setup key".</p>
+            <p class="text-sm text-slate-500">2. Type any name and this key. The type is "Time based".</p>
+        </div>
+        <p class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-base font-semibold tracking-wide text-slate-900"
+           id="secret" th:text="${secret}">AAAA BBBB</p>
+        <form th:action="@{/account/code/on}" method="post" class="space-y-4">
+            <div>
+                <label class="label" for="code">3. Type the 6 digits that the app shows now</label>
+                <input class="input" type="text" id="code" name="code" maxlength="20"
+                       autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-full">Turn on</button>
+        </form>
+        <form th:action="@{/account/code/cancel}" method="post">
+            <button type="submit" class="btn btn-secondary w-full">Cancel</button>
+        </form>
+    </div>
+
+    <!-- On -->
+    <div th:if="${status.on}" class="card p-6 space-y-4">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900">The login code is on</h2>
+            <p class="text-sm text-slate-500" th:text="|Backup codes left: ${status.backupCodesLeft}|">Left</p>
+        </div>
+        <form th:action="@{/account/code/backup}" method="post" class="space-y-4">
+            <div>
+                <label class="label" for="backup-code">Login code or backup code</label>
+                <input class="input" type="text" id="backup-code" name="code" maxlength="20"
+                       autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+            </div>
+            <button type="submit" class="btn btn-secondary w-full">Make 10 new backup codes</button>
+        </form>
+        <form th:action="@{/account/code/off}" method="post" class="space-y-4">
+            <div>
+                <label class="label" for="off-code">Login code or backup code</label>
+                <input class="input" type="text" id="off-code" name="code" maxlength="20"
+                       autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+            </div>
+            <button type="submit" class="btn btn-danger w-full">Turn off the login code</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

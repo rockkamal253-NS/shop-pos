@@ -28,6 +28,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import com.example.shoppos.common.web.LoginPage;
 import com.example.shoppos.user.ActiveUserFilter;
 import com.example.shoppos.user.CurrentUserService;
+import com.example.shoppos.user.LoginCodeSignIn;
 import com.example.shoppos.user.TrustedBrowserLoginHandler;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -66,19 +67,21 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            SessionRegistry sessionRegistry,
                                            TrustedBrowserLoginHandler loginSuccessHandler,
+                                           LoginCodeSignIn loginCode,
                                            CurrentUserService currentUser) throws Exception {
         http
+                .authenticationManager(loginCode.authenticationManager())
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/vendor/**", "/fonts/**", "/favicon*.svg", "/login", "/error").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/vendor/**", "/fonts/**", "/favicon*.svg", "/login", "/login/code", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // Cashiers run the register and can look at the product list only.
                         .requestMatchers("/pos/**").hasAnyRole("ADMIN", "CASHIER")
                         .requestMatchers(HttpMethod.GET, "/products").hasAnyRole("ADMIN", "CASHIER")
                         .requestMatchers("/sales/*/receipt").hasAnyRole("ADMIN", "CASHIER")
                         // Everything else is admin territory.
-                        .requestMatchers("/products/**", "/categories/**", "/inventory/**", "/sales/**", "/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/products/**", "/categories/**", "/inventory/**", "/sales/**", "/admin/**", "/account/code/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .sessionManagement(s -> s
                         .maximumSessions(-1)
@@ -91,11 +94,13 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login")
                         .successHandler(loginSuccessHandler)
+                        .failureHandler(loginCode.passwordFailureHandler())
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/login?logout")
                         .permitAll());
+        http.with(loginCode.codeForm());
         http.addFilterBefore(new ActiveUserFilter(currentUser), AuthorizationFilter.class);
         return http.build();
     }

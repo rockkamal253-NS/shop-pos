@@ -22,5 +22,8 @@ server:
 
 app:
   max-cashier-discount-percent: 100
+  security:
+    # Public, so prod refuses it.
+    code-key: dev-only-key-for-login-codes-not-secret
   admin:
     password: admin123

@@ -71,6 +71,7 @@
                         <td class="td">
                             <span th:if="${u.enabled}" class="badge badge-success">Enabled</span>
                             <span th:unless="${u.enabled}" class="badge badge-danger">Disabled</span>
+                            <span th:if="${usersWithCode.contains(u.id)}" class="badge badge-success">Login code</span>
                         </td>
                         <td class="td whitespace-nowrap text-slate-500" th:text="${@fmt.dateTime(u.createdAt)}">date</td>
                         <td class="td">
@@ -83,6 +84,9 @@
                                             th:text="${u.enabled} ? 'Disable' : 'Enable'">
                                         Disable
                                     </button>
+                                </form>
+                                <form th:if="${usersWithCode.contains(u.id)}" th:action="@{/admin/users/{id}/code-off(id=${u.id})}" method="post" class="inline">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Turn off login code</button>
                                 </form>
                                 <details class="inline-block text-left">
                                     <summary class="btn btn-secondary btn-sm cursor-pointer list-none">

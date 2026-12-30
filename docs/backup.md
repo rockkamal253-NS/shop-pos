@@ -18,6 +18,7 @@ flowchart LR
 
 - **Saved:** the whole PostgreSQL database (sales, returns, products, stock movements, users, audit log, day closings, Flyway history).
 - **Not saved:** environment variables and passwords (`PROD_DB_URL`, `PROD_DB_USER`, `PROD_DB_PASSWORD`, `APP_ADMIN_PASSWORD`, and any others), and reverse-proxy settings (nginx, Caddy, TLS certificates). Keep those somewhere safe yourself.
+- A backup does not contain `APP_SECURITY_CODEKEY`. Keep a copy of it apart from the backups: without it the login codes of admins stop working after a restore.
 - A backup contains all shop data and password hashes. It is encrypted, but keep the files private anyway. Backups from before the encryption (names ending in `.dump`) are readable by anyone who has the file.
 
 ## 2. Create the keys, once

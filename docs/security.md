@@ -9,13 +9,13 @@ Rules are checked top to bottom; the first match wins.
 
 ```mermaid
 flowchart TD
-    req["Incoming request"] --> pub{"/css/** /js/** /vendor/** /fonts/** /favicon*.svg<br/>/login /error ?"}
+    req["Incoming request"] --> pub{"/css/** /js/** /vendor/** /fonts/** /favicon*.svg<br/>/login /login/code /error ?"}
     pub -- yes --> allow["Allowed, no sign-in"]
     pub -- no --> auth{"Signed in?"}
     auth -- no --> login["Redirect to /login"]
     auth -- yes --> pos{"/pos/**<br/>GET /products<br/>/sales/id/receipt ?"}
     pos -- yes --> both["ADMIN or CASHIER"]
-    pos -- no --> adm{"/products/** /categories/**<br/>/inventory/** /sales/** /admin/** ?"}
+    pos -- no --> adm{"/products/** /categories/**<br/>/inventory/** /sales/** /admin/** /account/code/** ?"}
     adm -- yes --> admin{"ADMIN?"}
     admin -- yes --> ok["Allowed"]
     admin -- no --> deny["403 page"]
@@ -29,6 +29,7 @@ flowchart TD
 | Receipt `/sales/{id}/receipt` | any sale | **own sales only**; another cashier's receipt returns 404, so ids cannot be probed |
 | Products, categories, inventory, sales list, void, returns (`/sales/{id}/return`), users, dashboard, profit report (`/admin/reports/profit`), day closing (`/admin/reports/closing`), audit log (`/admin/audit`) | yes | no (403) |
 | Own account `/account/**` | yes | yes |
+| Own login code `/account/code` | yes | no (403) |
 
 Creating, enabling or disabling a user and resetting a password are saved in the same transaction as their audit
 row, so none of them can happen without a record. Disabling an admin locks all admin rows first, so two admins
@@ -59,6 +60,37 @@ and `AuthenticationException`, so such a refusal becomes a proper 403 or login r
 - `PasswordPolicy` applies to every new password (see [use-cases.md](use-cases.md#password-policy-uc8-uc17)),
   including the first admin password in prod.
 - Changing your own password needs the current one; a wrong current password counts as a failed login.
+
+## Login code for admins
+
+An admin can turn on a second step at `/account/code`. After the password, the app then asks for 6 digits from an
+authenticator app on the phone, at every sign-in. So a stolen password alone is not enough. It is optional, and the
+dashboard reminds admins who do not use it.
+
+```mermaid
+flowchart TD
+    pw["Right password"] --> on{"Login code on?"}
+    on -- no --> in["Signed in"]
+    on -- yes --> ask["/login/code, nobody is signed in yet<br/>at most 5 minutes"]
+    ask --> ok{"Code right?"}
+    ok -- yes --> in
+    ok -- "5 times wrong" --> wait["Wait 10 minutes, then 20, 40 ...<br/>at most 1 day"]
+    wait --> ask
+```
+
+- **Nothing is open between the two steps.** For Spring Security the password step ends as a failed login
+  (`LoginCodeSignIn`), so no page and no session belongs to the user before the code is right.
+- **Each code works once** and for about 30 seconds before and after its own time. The clocks of the server and the
+  phone must be right.
+- **10 backup codes** replace the phone when it is lost. They are shown once, and each works once.
+- **Turning it on** needs the password and a first right code, and signs out the user's other browsers. **Turning it off**
+  or making new backup codes needs a code. Another admin can turn it off on the Users page.
+- **Wrong codes** are counted apart from wrong passwords. A browser this user signed in with before has its own count, so
+  a stranger who knows the password cannot lock the user out there. An admin who resets the password clears the count.
+- **In the database** the secret is encrypted (AES-GCM) and the backup codes are hashed with `APP_SECURITY_CODEKEY`, which
+  is only in the server settings. So a stolen backup holds no working codes.
+- **Without that key** login codes cannot be turned on. If the key is lost or changed later, no code of an admin works
+  any more, and the log says why. See "Nobody can sign in" in [launch.md](launch.md#nobody-can-sign-in).
 
 ## Failed logins
 
@@ -107,6 +139,7 @@ Sessions are ended on purpose when:
 
 | Event | Sessions ended |
 |---|---|
+| User turns on the login code | all of that user's **other** sessions |
 | User changes own password | all of that user's **other** sessions; the current one stays and gets the new password hash |
 | Admin resets a user's password | **all** of that user's sessions, after the database commit |
 | Admin disables a user | **all** of that user's sessions, after the database commit |
@@ -185,6 +218,8 @@ inserts rows; the one exception is the nightly purge of old login and cart rows.
 | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` (and `AccountService` for `LOGIN_FAILED` / `LOGIN_LIMIT_REACHED` on a wrong current password) |
 | `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
 | `PASSWORD_CHANGED` (own password) | `AccountService` |
+| `LOGIN_CODE_ON`, `LOGIN_CODE_OFF`, `LOGIN_BACKUP_CODES_RENEWED` | `LoginCodeService` |
+| `LOGIN_CODE_FAILED` (the password was right: somebody may know it), `LOGIN_BACKUP_CODE_USED` | `LoginCodeCheck` |
 | `CART_ITEM_REMOVED` (old and new quantity, value; `reason=stock` when the stock ran out) | `CartService`, for every lowered or removed quantity |
 | `CART_CLEARED` (units, value, products) | `CartService.discard` |
 | `CART_ABANDONED` (units, value, products) | `AbandonedCartListener`, when a session ends with items in the cart: sign-out, expired login, disabled account |
@@ -239,6 +274,8 @@ The app refuses to start when:
 | No `dev`, `test` or `prod` profile is active | `No Spring profile is active.` |
 | Not dev/test and `APP_ADMIN_PASSWORD` is empty (first start only) | `APP_ADMIN_PASSWORD must be set` |
 | Prod and the admin password is the dev default | `APP_ADMIN_PASSWORD must not be the default value` |
+| `APP_SECURITY_CODEKEY` is set and shorter than 32 characters | `APP_SECURITY_CODEKEY is too short` |
+| Prod and `APP_SECURITY_CODEKEY` is the dev value | `APP_SECURITY_CODEKEY must not be the development value` |
 | Prod and the admin password fails the password policy | `APP_ADMIN_PASSWORD is too weak:` |
 
 The admin-password checks run only when the admin user does not exist yet.
@@ -249,7 +286,7 @@ changes that. Prod is not limited by default; [launch.md](launch.md) sets `SERVE
 ## Known limits
 
 - One app instance only: carts, login counters and the session registry are in memory. The session file does not change that.
-- No two-factor login.
+- The login code is optional: an admin without it is protected by the password only. Cashiers have none.
 - A form can have at most 8,100 fields (`server.tomcat.max-parameter-count`), enough to return a sale with 2,000
   different products. Tomcat's own limit of 1,000 was too low for a sale with more than about 250.
 - HTTPS is expected from a reverse proxy in front of the app (`forward-headers-strategy: framework`).
