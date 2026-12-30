@@ -168,7 +168,7 @@ erDiagram
 | `idx_returns_sale (sale_id)` | Loading returns for a sale |
 | `idx_returns_created (created_at)` | Returns date filter for reports and day closing |
 | `idx_return_items_sale_item (sale_item_id)` | Returned quantities per sale line |
-| `idx_audit_occurred (occurred_at)` | Audit log by time, 90-day login purge |
+| `idx_audit_occurred (occurred_at)` | Audit log by time, nightly purge of login and cart rows |
 | `idx_audit_actor (actor_username, occurred_at)` | Audit log filtered by actor |
 | `idx_audit_action (action, occurred_at)` | Audit log filtered by action |
 | Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode`, `day_closings.business_date` | Exact barcode scan, login, and one closing per calendar day. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |

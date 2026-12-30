@@ -157,7 +157,7 @@ public class PosController {
     @PostMapping("/cart/clear")
     public String clearCart(HttpSession session, RedirectAttributes ra) {
         return withCartLock(session, () -> {
-            carts.clear(session);
+            carts.discard(session);
             ra.addFlashAttribute("toastInfo", "Cart cleared.");
             return "redirect:/pos";
         });

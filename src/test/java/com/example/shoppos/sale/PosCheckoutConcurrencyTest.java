@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
@@ -60,7 +61,7 @@ class PosCheckoutConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        cartService = new CartService(productRepository);
+        cartService = new CartService(productRepository, mock(AuditService.class), 20);
         PosController controller = new PosController(cartService, saleService, currentUserService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

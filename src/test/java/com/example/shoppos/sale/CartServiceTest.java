@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.Product;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.doThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,12 +33,15 @@ class CartServiceTest {
     @Mock
     private ProductRepository productRepository;
 
+    @Mock
+    private AuditService auditService;
+
     private CartService cartService;
     private MockHttpSession session;
 
     @BeforeEach
     void setUp() {
-        cartService = new CartService(productRepository, 20);
+        cartService = new CartService(productRepository, auditService, 20);
         session = new MockHttpSession();
     }
 
@@ -225,4 +230,20 @@ class CartServiceTest {
     }
 
     // ── end TASK-06 admin-flag tests ───────────────────────────────────────
+
+    @Test
+    void itemStaysInTheCartWhenTheRowCannotBeSaved() {
+        Product product = new Product("Soap Bar", "SKU-001", "1234567890", new Category("Test Category"),
+                new BigDecimal("5.00"), new BigDecimal("10.00"), 3, 1, true);
+        ReflectionTestUtils.setField(product, "id", 101L);
+        when(productRepository.findById(101L)).thenReturn(Optional.of(product));
+        cartService.add(session, 101L);
+        doThrow(new IllegalStateException("audit table full")).when(auditService)
+                .record(any(), any(), any(), any(), any());
+
+        assertThrows(IllegalStateException.class, () -> cartService.remove(session, 101L));
+        assertThrows(IllegalStateException.class, () -> cartService.discard(session));
+
+        assertEquals(1, cartService.getCart(session).getItems().get(101L));
+    }
 }

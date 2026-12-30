@@ -54,7 +54,17 @@ public class AuditService {
 
     @Transactional
     public void record(AuditAction action, String targetType, Long targetId, String targetLabel, String details) {
-        Actor actor = currentActor();
+        save(currentActor(), action, targetType, targetId, targetLabel, details);
+    }
+
+    /** For an event that belongs to a user who is not signed in to the current thread. Null means the system. */
+    @Transactional
+    public void recordFor(SignedInUser user, AuditAction action, String details) {
+        Actor actor = user != null ? new Actor(user.getUsername(), user.getId()) : new Actor("system", null);
+        save(actor, action, null, null, null, details);
+    }
+
+    private void save(Actor actor, AuditAction action, String targetType, Long targetId, String targetLabel, String details) {
         AuditEntry entry = new AuditEntry(
                 LocalDateTime.now(clock),
                 truncate(LogSanitizer.safe(actor.username()), MAX_ACTOR_USERNAME_LENGTH),

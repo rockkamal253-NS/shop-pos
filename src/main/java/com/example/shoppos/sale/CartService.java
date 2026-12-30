@@ -1,11 +1,13 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.audit.AuditAction;
+import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.common.SignedInUser;
 import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -31,17 +33,14 @@ public class CartService {
     private static final int MAX_QUERY_LENGTH = 100;
 
     private final ProductRepository products;
+    private final AuditService auditService;
     private final int maxDiscountPercent;
 
-    @Autowired
-    public CartService(ProductRepository products,
+    public CartService(ProductRepository products, AuditService auditService,
                        @Value("${app.max-cashier-discount-percent:20}") int maxDiscountPercent) {
         this.products = products;
+        this.auditService = auditService;
         this.maxDiscountPercent = maxDiscountPercent;
-    }
-
-    public CartService(ProductRepository products) {
-        this(products, 20);
     }
 
     public Cart getCart(HttpSession session) {
@@ -53,8 +52,45 @@ public class CartService {
         return cart;
     }
 
+    /** Starts a new cart after a finished sale. */
     public void clear(HttpSession session) {
         session.removeAttribute(SESSION_KEY);
+    }
+
+    /** The cashier empties the cart without a sale. */
+    public void discard(HttpSession session) {
+        Cart cart = getCart(session);
+        if (!cart.isEmpty()) {
+            auditService.record(AuditAction.CART_CLEARED, null, null, null, describe(cart));
+        }
+        clear(session);
+    }
+
+    void recordAbandoned(Cart cart, SignedInUser user) {
+        if (!cart.isEmpty()) {
+            auditService.recordFor(user, AuditAction.CART_ABANDONED, describe(cart));
+        }
+    }
+
+    private String describe(Cart cart) {
+        Map<Long, Product> inCart = productsIn(cart);
+        int units = 0;
+        BigDecimal value = BigDecimal.ZERO;
+        List<String> lines = new ArrayList<>();
+        for (Map.Entry<Long, Integer> entry : cart.getItems().entrySet()) {
+            Product product = inCart.get(entry.getKey());
+            units += entry.getValue();
+            if (product != null) {
+                value = value.add(SalePricing.lineTotal(product.getSellPrice(), entry.getValue()));
+            }
+            lines.add((product != null ? product.getName() : "deleted product " + entry.getKey()) + " x" + entry.getValue());
+        }
+        return "units=" + units + " value=" + value.toPlainString() + ": " + String.join(", ", lines);
+    }
+
+    private Map<Long, Product> productsIn(Cart cart) {
+        return products.findAllById(cart.getItems().keySet()).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
     }
 
     private static String normalizeQuery(String query) {
@@ -102,32 +138,50 @@ public class CartService {
     }
 
     /** Sets an absolute quantity (0 removes). Caps at available stock. Returns a message or null. */
-    @Transactional(readOnly = true)
     public String setQuantity(HttpSession session, Long productId, int requestedQty) {
         Cart cart = getCart(session);
         if (!cart.getItems().containsKey(productId)) {
             return null;
         }
+        Product product = products.findById(productId).orElse(null);
         if (requestedQty <= 0) {
-            cart.getItems().remove(productId);
+            changeQuantity(cart, productId, product, 0, "");
             return "Item removed.";
         }
-        Product product = products.findById(productId).orElse(null);
         if (product != null && product.getStockQuantity() <= 0) {
-            cart.getItems().remove(productId);
+            changeQuantity(cart, productId, product, 0, " reason=stock");
             return "\"" + FormatService.isolate(product.getName()) + "\" is out of stock and was removed.";
         }
-        int cap = product == null ? requestedQty : Math.min(requestedQty, product.getStockQuantity());
         if (product != null && requestedQty > product.getStockQuantity()) {
-            cart.getItems().put(productId, cap);
+            changeQuantity(cart, productId, product, product.getStockQuantity(), " reason=stock");
             return "Only " + product.getStockQuantity() + " in stock.";
         }
-        cart.getItems().put(productId, requestedQty);
+        changeQuantity(cart, productId, product, requestedQty, "");
         return null;
     }
 
     public void remove(HttpSession session, Long productId) {
-        getCart(session).getItems().remove(productId);
+        setQuantity(session, productId, 0);
+    }
+
+    /**
+     * Fewer units than before are recorded first, so nothing leaves the cart without a row in the audit log.
+     * The row is saved at once: the methods that call this must not have a transaction around them.
+     */
+    private void changeQuantity(Cart cart, Long productId, Product product, int quantity, String reason) {
+        int before = cart.getItems().getOrDefault(productId, 0);
+        if (quantity < before) {
+            String value = product == null ? "unknown"
+                    : SalePricing.lineTotal(product.getSellPrice(), before - quantity).toPlainString();
+            auditService.record(AuditAction.CART_ITEM_REMOVED, "PRODUCT", productId,
+                    product != null ? product.getName() : null,
+                    "quantity=" + before + " -> " + quantity + " value=" + value + reason);
+        }
+        if (quantity > 0) {
+            cart.getItems().put(productId, quantity);
+        } else {
+            cart.getItems().remove(productId);
+        }
     }
 
     public void setDiscount(HttpSession session, DiscountType type, BigDecimal value, boolean admin) {
@@ -165,8 +219,7 @@ public class CartService {
         if (cart.getItems().isEmpty()) {
             return BigDecimal.ZERO;
         }
-        Map<Long, Product> productMap = products.findAllById(cart.getItems().keySet()).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        Map<Long, Product> productMap = productsIn(cart);
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Long, Integer> entry : cart.getItems().entrySet()) {
             Product product = productMap.get(entry.getKey());
@@ -210,9 +263,7 @@ public class CartService {
         List<CartLine> lines = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
-        Map<Long, Product> productMap = cart.getItems().isEmpty() ? Map.of()
-                : products.findAllById(cart.getItems().keySet()).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        Map<Long, Product> productMap = cart.isEmpty() ? Map.of() : productsIn(cart);
 
         for (Map.Entry<Long, Integer> entry : cart.getItems().entrySet()) {
             Product product = productMap.get(entry.getKey());

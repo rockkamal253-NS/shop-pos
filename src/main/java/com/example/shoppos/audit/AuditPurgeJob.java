@@ -20,26 +20,38 @@ public class AuditPurgeJob {
             AuditAction.LOGIN_FAILED,
             AuditAction.LOGIN_LIMIT_REACHED
     );
+    private static final List<AuditAction> CART_ACTIONS = List.of(
+            AuditAction.CART_ITEM_REMOVED,
+            AuditAction.CART_CLEARED,
+            AuditAction.CART_ABANDONED
+    );
 
     private final AuditRepository repository;
     private final Clock clock;
     private final int loginRetentionDays;
+    private final int cartRetentionDays;
 
     public AuditPurgeJob(AuditRepository repository,
                        Clock clock,
-                       @Value("${app.audit.login-retention-days:90}") int loginRetentionDays) {
+                       @Value("${app.audit.login-retention-days:90}") int loginRetentionDays,
+                       @Value("${app.audit.cart-retention-days:365}") int cartRetentionDays) {
         this.repository = repository;
         this.clock = clock;
         this.loginRetentionDays = loginRetentionDays;
+        this.cartRetentionDays = cartRetentionDays;
     }
 
     @Scheduled(cron = "0 0 3 * * *", zone = "${app.timezone:Africa/Cairo}")
     @Transactional
-    public int purgeExpiredLogins() {
-        LocalDateTime cutoff = LocalDateTime.now(clock).minusDays(loginRetentionDays);
-        int deleted = repository.deleteByActionInAndOccurredAtBefore(LOGIN_ACTIONS, cutoff);
+    public int purgeExpired() {
+        return purge("login", LOGIN_ACTIONS, loginRetentionDays) + purge("cart", CART_ACTIONS, cartRetentionDays);
+    }
+
+    private int purge(String kind, List<AuditAction> actions, int retentionDays) {
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusDays(retentionDays);
+        int deleted = repository.deleteByActionInAndOccurredAtBefore(actions, cutoff);
         if (deleted > 0) {
-            log.info("Purged {} expired login audit entries older than {} days", deleted, loginRetentionDays);
+            log.info("Purged {} expired {} audit entries older than {} days", deleted, kind, retentionDays);
         }
         return deleted;
     }

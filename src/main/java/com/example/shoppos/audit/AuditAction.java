@@ -11,6 +11,12 @@ public enum AuditAction {
     USER_ENABLED,
     USER_DISABLED,
     PASSWORD_CHANGED,
+    /** Taken out of the cart, or its quantity lowered, before the sale was finished. */
+    CART_ITEM_REMOVED,
+    CART_CLEARED,
+    /** The session ended while items were still in the cart. */
+    CART_ABANDONED,
+    SALE_DISCOUNTED,
     SALE_VOIDED,
     SALE_RETURNED,
     PRODUCT_CREATED,

@@ -109,7 +109,7 @@ flowchart TB
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list, `BackupStatusService` (warning when the last good backup is too old) |
 | `selfcheck` | `SelfCheckJob`: nightly 03:15 and at the start, compares stock with movements and sale totals with their lines; the dashboard shows the result |
 | `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
-| `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
+| `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days and cart rows older than 365 days) |
 
 ## Front end
 
