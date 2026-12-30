@@ -26,6 +26,7 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers(disabledWithoutDocker = true)
@@ -69,7 +70,7 @@ class BackupScriptsTest {
 
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations("classpath:db/migration")
+                .locations("classpath:db/migration", "classpath:db/postgresql")
                 .load();
         flyway.migrate();
         schemaVersion = flyway.info().current().getVersion().getVersion();
@@ -85,6 +86,11 @@ class BackupScriptsTest {
                     rs.next();
                     adminId = rs.getLong(1);
                 }
+            }
+
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate("INSERT INTO audit_log (occurred_at, actor_username, action, details) "
+                        + "VALUES (now(), 'admin', 'USER_CREATED', 'before the backup')");
             }
 
             long categoryId;
@@ -272,6 +278,13 @@ class BackupScriptsTest {
                     assertThat(rs.next()).isTrue();
                     assertThat(rs.getString(1)).isEqualTo(ARABIC_ADMIN_NAME);
                 }
+                try (ResultSet rs = st.executeQuery("SELECT details FROM audit_log")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).isEqualTo("before the backup");
+                }
+                // The lock is part of the backup, so the restored database has it too.
+                assertThatThrownBy(() -> st.executeUpdate("UPDATE audit_log SET details = 'changed'"))
+                        .hasMessageContaining("history cannot be changed");
                 try (ResultSet rs = st.executeQuery("SELECT total FROM sales")) {
                     assertThat(rs.next()).isTrue();
                     assertThat(rs.getBigDecimal(1)).isEqualByComparingTo(SALE_TOTAL);
@@ -427,7 +440,7 @@ class BackupScriptsTest {
             assertThat(exec(pgEnv(postgres.getDatabaseName()) + " createdb --no-password " + quote(noAdminDb)).getExitCode()).isZero();
             Flyway.configure()
                     .dataSource(jdbcUrlFor(noAdminDb), postgres.getUsername(), postgres.getPassword())
-                    .locations("classpath:db/migration")
+                    .locations("classpath:db/migration", "classpath:db/postgresql")
                     .load()
                     .migrate();
             try (Connection conn = DriverManager.getConnection(

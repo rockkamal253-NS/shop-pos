@@ -59,7 +59,8 @@ src/main/java/com/example/shoppos/  (package by feature)
   report/    Profit report + end-of-day closing (admin)
   audit/     audit_log recording (logins, user admin, voids, product/stock changes) + nightly login purge
 src/main/resources/
-  db/migration/V1..V8        Flyway schema (portable H2/PostgreSQL SQL); next change is V9
+  db/migration/V1..V8        Flyway schema (portable H2/PostgreSQL SQL); next change is V10
+  db/postgresql, db/h2       V9: SQL for one database only (history lock on PostgreSQL)
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)
