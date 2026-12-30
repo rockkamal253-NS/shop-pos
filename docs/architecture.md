@@ -22,13 +22,14 @@ flowchart LR
     end
 
     db[("PostgreSQL<br/>schema by Flyway V1-V6")]
-    backup["Nightly pg_dump<br/>copied off the server"]
+    backup["Nightly pg_dump, encrypted<br/>copied to a second place"]
 
     till -- "HTTPS" --> proxy
     office -- "HTTPS" --> proxy
     proxy -- "HTTP + X-Forwarded-Proto/Host" --> boot
     boot -- "JDBC, one transaction per change" --> db
     db -. "backup" .-> backup
+    backup -. "time of the last good backup" .-> boot
 ```
 
 - **One instance only.** Carts, login lockouts and the list of signed-in sessions live in the JVM. A second
@@ -103,7 +104,7 @@ flowchart TB
 | `inventory` | `StockMovement` ledger, manual adjustments, movement history |
 | `sale` | `Sale`, `SaleItem`, `SaleReturn`, `SaleReturnItem`, session `Cart`, checkout, void and partial returns, the register (POS), receipts, sales history |
 | `sample` | `DevSeedRunner`: sample cashier, categories and products, only in the `dev` profile |
-| `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list |
+| `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list, `BackupStatusService` (warning when the last good backup is too old) |
 | `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days, `app.audit.login-retention-days`) |
 

@@ -203,6 +203,14 @@ inserts rows; the one exception is the nightly purge of old login rows.
   `@InitBinder` so Spring never falls back to `CustomNumberEditor`).
 - Admins can browse the audit log at `GET /admin/audit` (read only, filtered by date, username and action).
 
+## Backups
+
+- Backups are encrypted with a public key (`gpg`). The server cannot open them: the private key is kept elsewhere.
+  This protects stolen backup files. It does not protect the live database from somebody who controls the server.
+- The app gets only the time of the last good backup, from a small file. It cannot open the backup folder when the
+  backup runs as its own system user. Only admins see the warning on the dashboard.
+- Setup and restore: [backup.md](backup.md).
+
 ## Startup guards
 
 The app refuses to start when:

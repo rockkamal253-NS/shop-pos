@@ -84,4 +84,9 @@ because browsers do not send the secure login cookie back.
 
 ## 6. Before the first real day
 
-Set up the nightly backup and restore it once, see [backup.md](backup.md).
+Set up the nightly backup and restore it once, see [backup.md](backup.md). Until then the dashboard warns "No good
+backup is known". Three things are easy to forget:
+
+- Keep the private backup key and its password in two safe places. Without them the backups cannot be opened.
+- Set `APP_BACKUP_STATUSFILE` in `/etc/shoppos.env`, so the dashboard learns when the last good backup was made.
+- Run the backup as its own system user, not as `shoppos`.

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -14,6 +15,7 @@ import org.testcontainers.utility.MountableFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -21,6 +23,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,12 +34,20 @@ class BackupScriptsTest {
     private static final String BACKUP_SCRIPT = "/opt/scripts/backup.sh";
     private static final String RESTORE_CHECK_SCRIPT = "/opt/scripts/restore-check.sh";
     private static final String ARABIC_ADMIN_NAME = "أحمد المدير";
+    /** The server has only the public key; the private key is in the keyring of the computer that restores. */
+    private static final String PUBLIC_KEY = "/opt/keys/public.asc";
+    private static final String PRIVATE_KEY = "/opt/keys/private.asc";
+    private static final String RESTORE_KEYRING = "/opt/keys/restore";
+    private static final String OTHER_KEYRING = "/opt/keys/other";
+    private static final String EMPTY_KEYRING = "/opt/keys/server";
     private static final BigDecimal SALE_TOTAL = new BigDecimal("25.50");
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
     private static String schemaVersion;
+
+    private String secondPlace;
 
     @BeforeAll
     static void setUpDatabaseAndScripts() throws Exception {
@@ -47,6 +58,14 @@ class BackupScriptsTest {
 
         postgres.copyFileToContainer(MountableFile.forHostPath(backupPath), BACKUP_SCRIPT);
         postgres.copyFileToContainer(MountableFile.forHostPath(restorePath), RESTORE_CHECK_SCRIPT);
+
+        ExecResult keys = postgres.execInContainer("bash", "-c", "set -e; umask 077; mkdir -p "
+                + RESTORE_KEYRING + " " + OTHER_KEYRING + " " + EMPTY_KEYRING
+                + "; for ring in " + RESTORE_KEYRING + " " + OTHER_KEYRING + "; do "
+                + "gpg --homedir $ring --batch --quiet --passphrase '' --quick-generate-key 'Test backup' default default never; done"
+                + "; gpg --homedir " + RESTORE_KEYRING + " --armor --export > " + PUBLIC_KEY
+                + "; gpg --homedir " + RESTORE_KEYRING + " --batch --armor --export-secret-keys > " + PRIVATE_KEY);
+        assertThat(keys.getExitCode()).as(keys.getStderr()).isZero();
 
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
@@ -151,17 +170,35 @@ class BackupScriptsTest {
     }
 
     private ExecResult runBackup(String backupDir, String dbName, String extraEnv) throws Exception {
-        String env = pgEnv(dbName) + " BACKUP_DIR=" + quote(backupDir)
+        String env = pgEnv(dbName) + " GNUPGHOME=" + EMPTY_KEYRING + " BACKUP_DIR=" + quote(backupDir)
+                + " BACKUP_PUBLIC_KEY=" + PUBLIC_KEY
+                + " BACKUP_COPY_TO=" + quote(newSecondPlace())
+                + " BACKUP_STATUS_FILE=" + quote(statusFile(backupDir))
                 + (extraEnv == null || extraEnv.isBlank() ? "" : " " + extraEnv);
         return exec(env + " bash " + BACKUP_SCRIPT);
     }
 
+    /** /dev/shm is another disk than /tmp, like a real second place. */
+    private String newSecondPlace() throws Exception {
+        secondPlace = "/dev/shm/second-" + UUID.randomUUID();
+        assertThat(exec("mkdir " + secondPlace).getExitCode()).isZero();
+        return secondPlace;
+    }
+
+    private static String statusFile(String backupDir) {
+        return "/tmp/status-" + UUID.nameUUIDFromBytes(backupDir.getBytes(StandardCharsets.UTF_8));
+    }
+
     private ExecResult runRestoreCheck(String filePath) throws Exception {
-        return exec(pgEnv(postgres.getDatabaseName()) + " bash " + RESTORE_CHECK_SCRIPT + " " + quote(filePath));
+        return runRestoreCheck(filePath, RESTORE_KEYRING);
+    }
+
+    private ExecResult runRestoreCheck(String filePath, String keyring) throws Exception {
+        return exec(pgEnv(postgres.getDatabaseName()) + " GNUPGHOME=" + keyring + " bash " + RESTORE_CHECK_SCRIPT + " " + quote(filePath));
     }
 
     private String findOnlyDump(String dir) throws Exception {
-        ExecResult res = exec("find " + quote(dir) + " -maxdepth 1 -type f -name 'shoppos-*.dump'");
+        ExecResult res = exec("find " + quote(dir) + " -maxdepth 1 -type f -name 'shoppos-*.dump.gpg'");
         assertThat(res.getExitCode()).isZero();
         String trimmed = res.getStdout().trim();
         assertThat(trimmed).isNotEmpty();
@@ -203,7 +240,13 @@ class BackupScriptsTest {
         ExecResult shaPerm = exec("stat -c '%a' " + quote(shaFile));
         assertThat(shaPerm.getStdout().trim()).isEqualTo("600");
 
-        ExecResult check = runRestoreCheck(dumpFile);
+        String checksum = exec("sha256sum < " + quote(dumpFile)).getStdout();
+        String copy = findOnlyDump(secondPlace);
+        assertThat(exec("sha256sum < " + quote(copy)).getStdout()).isEqualTo(checksum);
+        assertThat(exec("ls -1 " + secondPlace + " | wc -l").getStdout().trim()).isEqualTo("2");
+        assertThat(exec("head -c 5 " + quote(dumpFile)).getStdout()).isNotEqualTo("PGDMP");
+
+        ExecResult check = runRestoreCheck(copy);
         assertThat(check.getExitCode()).as(check.getStderr()).isZero();
         assertThat(check.getStdout())
                 .contains("Schema version: V" + schemaVersion)
@@ -216,9 +259,10 @@ class BackupScriptsTest {
             ExecResult create = exec(pgEnv(postgres.getDatabaseName()) + " createdb --no-password " + quote(manualDb));
             assertThat(create.getExitCode()).as(create.getStderr()).isZero();
 
-            ExecResult restore = exec(pgEnv(postgres.getDatabaseName())
+            ExecResult restore = exec("set -o pipefail; GNUPGHOME=" + RESTORE_KEYRING + " gpg --quiet --decrypt "
+                    + quote(dumpFile) + " | " + pgEnv(postgres.getDatabaseName())
                     + " pg_restore --no-password --exit-on-error --single-transaction --no-owner --no-privileges -d "
-                    + quote(manualDb) + " " + quote(dumpFile));
+                    + quote(manualDb));
             assertThat(restore.getExitCode()).as(restore.getStderr()).isZero();
 
             try (Connection conn = DriverManager.getConnection(
@@ -245,11 +289,13 @@ class BackupScriptsTest {
         String old13Sha = old13Dump + ".sha256";
         String old15Dump = dir + "/shoppos-20200101-000015.dump";
         String old15Sha = old15Dump + ".sha256";
+        String old15Encrypted = old15Dump + ".gpg";
         String holiday = dir + "/holiday.dump";
 
         ExecResult prep = exec(
                 "touch -d '13 days ago' " + quote(old13Dump) + " " + quote(old13Sha)
                         + " && touch -d '15 days ago' " + quote(old15Dump) + " " + quote(old15Sha)
+                        + " " + quote(old15Encrypted) + " " + quote(old15Encrypted + ".sha256")
                         + " && touch -d '99 days ago' " + quote(holiday));
         assertThat(prep.getExitCode()).as(prep.getStderr()).isZero();
 
@@ -261,6 +307,8 @@ class BackupScriptsTest {
         assertThat(exec("test -e " + quote(old13Sha)).getExitCode()).isZero();
         assertThat(exec("test -e " + quote(old15Dump)).getExitCode()).isNotZero();
         assertThat(exec("test -e " + quote(old15Sha)).getExitCode()).isNotZero();
+        assertThat(exec("test -e " + quote(old15Encrypted)).getExitCode()).isNotZero();
+        assertThat(exec("test -e " + quote(old15Encrypted + ".sha256")).getExitCode()).isNotZero();
         assertThat(exec("test -e " + quote(holiday)).getExitCode()).isZero();
     }
 
@@ -325,7 +373,7 @@ class BackupScriptsTest {
     }
 
     @Test
-    void truncatedBackupWithNewChecksumFailsLoad() throws Exception {
+    void truncatedBackupWithNewChecksumIsNotDecrypted() throws Exception {
         String dir = uniqueDir("");
         assertThat(runBackup(dir, postgres.getDatabaseName(), null).getExitCode()).isZero();
         String dumpFile = findOnlyDump(dir);
@@ -339,7 +387,7 @@ class BackupScriptsTest {
 
         ExecResult check = runRestoreCheck(dumpFile);
         assertThat(check.getExitCode()).isEqualTo(1);
-        assertThat(check.getStderr()).contains("could not be loaded");
+        assertThat(check.getStderr()).contains("could not be decrypted");
     }
 
     @Test
@@ -398,5 +446,110 @@ class BackupScriptsTest {
         } finally {
             exec(pgEnv(postgres.getDatabaseName()) + " dropdb --no-password --if-exists " + quote(noAdminDb));
         }
+    }
+
+    @Test
+    void wrongOrMissingPrivateKeyCannotOpenTheBackup() throws Exception {
+        String dir = uniqueDir("");
+        assertThat(runBackup(dir, postgres.getDatabaseName(), null).getExitCode()).isZero();
+
+        for (String keyring : new String[]{OTHER_KEYRING, EMPTY_KEYRING}) {
+            ExecResult check = runRestoreCheck(findOnlyDump(dir), keyring);
+            assertThat(check.getExitCode()).isEqualTo(1);
+            assertThat(check.getStderr()).contains("the private key is missing or wrong");
+            assertThat(check.getStdout()).doesNotContain("Restore check OK");
+        }
+    }
+
+    @Test
+    void oldBackupWithoutEncryptionCanStillBeRestored() throws Exception {
+        String file = uniqueDir("") + "/shoppos-20260101-023000.dump";
+        ExecResult old = exec(pgEnv(postgres.getDatabaseName()) + " pg_dump --format=custom --file=" + file
+                + " && cd $(dirname " + file + ") && sha256sum $(basename " + file + ") > " + file + ".sha256");
+        assertThat(old.getExitCode()).as(old.getStderr()).isZero();
+
+        ExecResult check = runRestoreCheck(file, EMPTY_KEYRING);
+        assertThat(check.getExitCode()).as(check.getStderr()).isZero();
+        assertThat(check.getStdout()).contains("Restore check OK");
+    }
+
+    @Test
+    void statusFileHoldsOnlyTheTimeAndTheAppMayReadIt() throws Exception {
+        String dir = uniqueDir("");
+        Instant before = Instant.now().minusSeconds(60);
+        assertThat(runBackup(dir, postgres.getDatabaseName(), null).getExitCode()).isZero();
+
+        String status = exec("cat " + statusFile(dir)).getStdout();
+        assertThat(Instant.parse(status.trim())).isBetween(before, Instant.now().plusSeconds(60));
+        assertThat(exec("stat -c '%a' " + statusFile(dir)).getStdout().trim()).isEqualTo("644");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/dev/shm/no-such-folder", "/tmp", "/proc/1"})
+    void failedCopyFailsTheRunButKeepsTheBackupAndTheOldTime(String copyTo) throws Exception {
+        String dir = uniqueDir("");
+        String old = dir + "/shoppos-20200101-000015.dump.gpg";
+        exec("echo before > " + statusFile(dir) + "; touch -d '15 days ago' " + old);
+
+        ExecResult backup = runBackup(dir, postgres.getDatabaseName(), "BACKUP_COPY_TO=" + copyTo);
+        assertThat(backup.getExitCode()).isEqualTo(1);
+        assertThat(backup.getStderr()).contains("Backup FAILED: the copy to " + copyTo + " did not work");
+        assertThat(backup.getStdout()).doesNotContain("Backup OK");
+
+        assertThat(exec("cat " + statusFile(dir)).getStdout().trim()).isEqualTo("before");
+        assertThat(exec("test -e " + old + " && rm " + old).getExitCode()).isZero();
+        assertThat(runRestoreCheck(findOnlyDump(dir)).getExitCode()).isZero();
+    }
+
+    /** The image has no SSH, so small stand-ins do the same work on this computer. */
+    @Test
+    void copyOverSshIsCheckedAtTheOtherComputer() throws Exception {
+        String tools = uniqueDir("");
+        ExecResult prep = exec("cd " + tools + """
+                 && cat > scp <<'EOF'
+                #!/bin/bash
+                while [ "$1" != -- ]; do shift; done
+                [ -z "$DAMAGE" ] || { echo damaged > "${3#backup@other:}"; exit 0; }
+                cp -- "$2" "${3#backup@other:}"
+                EOF
+                cat > ssh <<'EOF'
+                #!/bin/bash
+                while [ "$1" != -- ]; do shift; done
+                [ "$2" = backup@other ] && bash -c "$3"
+                EOF
+                chmod 700 scp ssh""");
+        assertThat(prep.getExitCode()).as(prep.getStderr()).isZero();
+        String remote = newSecondPlace();
+        String env = "PATH=" + tools + ":$PATH BACKUP_COPY_TO=backup@other:" + remote;
+
+        ExecResult backup = runBackup(uniqueDir(""), postgres.getDatabaseName(), env);
+        assertThat(backup.getExitCode()).as(backup.getStderr()).isZero();
+        assertThat(runRestoreCheck(findOnlyDump(remote)).getExitCode()).isZero();
+
+        exec("rm " + remote + "/*");
+        ExecResult damaged = runBackup(uniqueDir(""), postgres.getDatabaseName(), "DAMAGE=1 " + env);
+        assertThat(damaged.getExitCode()).isEqualTo(1);
+        assertThat(damaged.getStderr()).contains("the checksum does not match");
+        assertThat(exec("ls " + remote).getStdout()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "BACKUP_PUBLIC_KEY=, BACKUP_PUBLIC_KEY is not set.",
+            "BACKUP_PUBLIC_KEY=/etc/passwd, is not a readable key file.",
+            "BACKUP_PUBLIC_KEY=" + PRIVATE_KEY + ", holds the PRIVATE key.",
+            "BACKUP_COPY_TO=, BACKUP_COPY_TO is not set.",
+            "BACKUP_COPY_TO=relative, BACKUP_COPY_TO must be",
+            "BACKUP_COPY_TO='host:/a;touch /tmp/hacked', BACKUP_COPY_TO must be",
+            "BACKUP_COPY_TO=-oProxyCommand=x:/a, BACKUP_COPY_TO must be",
+            "BACKUP_STATUS_FILE=, BACKUP_STATUS_FILE is not set.",
+            "BACKUP_STATUS_FILE=/no/such/file, does not exist."
+    })
+    void wrongSettingStopsBeforeTheBackup(String setting, String message) throws Exception {
+        String dir = uniqueDir("");
+        ExecResult backup = runBackup(dir, postgres.getDatabaseName(), setting);
+        assertThat(backup.getExitCode()).isEqualTo(1);
+        assertThat(backup.getStderr()).contains("Backup FAILED").contains(message);
+        assertThat(exec("ls " + dir).getStdout()).isEmpty();
     }
 }
