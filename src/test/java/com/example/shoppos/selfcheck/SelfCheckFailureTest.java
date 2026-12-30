@@ -1,6 +1,7 @@
 package com.example.shoppos.selfcheck;
 
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.day.DayClosingRepository;
 import com.example.shoppos.inventory.StockMovementRepository;
 import com.example.shoppos.sale.SaleRepository;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,8 @@ class SelfCheckFailureTest {
 
     private final StockMovementRepository movements = mock(StockMovementRepository.class);
     private final AuditService audit = mock(AuditService.class);
-    private final SelfCheckJob job = new SelfCheckJob(movements, mock(SaleRepository.class), audit,
+    private final SelfCheckJob job = new SelfCheckJob(movements, mock(SaleRepository.class),
+            mock(DayClosingRepository.class), audit,
             Clock.systemUTC());
 
     @Test

@@ -313,6 +313,8 @@ class PostgresFilterQueriesTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("160.00"),
                 PaymentMethod.CASH, new BigDecimal("160.00"), BigDecimal.ZERO);
         sVoided.setStatus(SaleStatus.VOIDED);
+        sVoided.setVoidedBy(cashier1);
+        sVoided.setVoidedAt(baseTime);
         sVoided.setCreatedAt(since.plusHours(3));
         sVoided.addItem(new SaleItem(prodB, 20, new BigDecimal("160.00")));
         saleRepository.save(sVoided);
@@ -371,6 +373,8 @@ class PostgresFilterQueriesTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("100.00"),
                 PaymentMethod.CASH, new BigDecimal("100.00"), BigDecimal.ZERO);
         sVoided.setStatus(SaleStatus.VOIDED);
+        sVoided.setVoidedBy(cashier1);
+        sVoided.setVoidedAt(baseTime);
         sVoided.setCreatedAt(from.plusHours(12));
         saleRepository.save(sVoided);
 
@@ -420,6 +424,8 @@ class PostgresFilterQueriesTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("30.00"),
                 PaymentMethod.CASH, new BigDecimal("30.00"), BigDecimal.ZERO);
         sVoided.setStatus(SaleStatus.VOIDED);
+        sVoided.setVoidedBy(cashier1);
+        sVoided.setVoidedAt(baseTime);
         sVoided.setCreatedAt(from.plusHours(12));
         saleRepository.save(sVoided);
 

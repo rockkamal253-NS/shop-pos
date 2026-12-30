@@ -209,10 +209,12 @@ inserts rows; the one exception is the nightly purge of old login and cart rows.
   `LOGIN_LIMIT_REACHED` rows older than 90 days (`app.audit.login-retention-days`), and the three
   `CART_...` rows older than 365 days (`app.audit.cart-retention-days`). All other rows are kept.
 - On PostgreSQL the database itself guards the history (migration V9): it refuses every change, delete or `TRUNCATE` of
-  `audit_log` and `stock_movements`, whoever sends it. The one exception is the nightly purge of rows past the ages
+  `audit_log` and `stock_movements`, whoever sends it. Migration V12 does the same for `sales`, `sale_items`,
+  `sale_returns`, `sale_return_items` and `day_closings`; a sale can only be voided, once. For the first two tables the one exception is the nightly purge of rows past the ages
   above. A longer time can be configured; a shorter one is ignored with a warning. H2 (dev and tests) has no lock.
   The limit: the owner of the database can remove the lock, so it stops mistakes and harmful SQL sent through the
-  app, not somebody who controls the server or its database password. A copy of the backups in another place helps there.
+  app, not somebody who controls the server or its database password. The nightly self-check notices many such
+  changes ([flows.md](flows.md#self-check-do-the-numbers-add-up)). A copy of the backups in another place helps there.
 - Cart rows are saved before the cart changes. If a row cannot be saved, the item stays in the cart. Only a session
   that ends cannot wait: then the failure is logged. A cart that is lost in a crash or a restart leaves no row.
 - Decimal number inputs over 40 characters or with an extreme exponent are refused by `SafeDecimalConverter`

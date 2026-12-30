@@ -2,7 +2,9 @@ package com.example.shoppos.selfcheck;
 
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.day.DayClosingRepository;
 import com.example.shoppos.inventory.StockMovementRepository;
+import com.example.shoppos.inventory.StockMovementRepository.HistoryDifference;
 import com.example.shoppos.inventory.StockMovementRepository.StockDifference;
 import com.example.shoppos.sale.SaleRepository;
 import com.example.shoppos.sale.SaleRepository.TotalDifference;
@@ -14,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -28,13 +31,16 @@ public class SelfCheckJob {
 
     private final StockMovementRepository movements;
     private final SaleRepository sales;
+    private final DayClosingRepository closings;
     private final AuditService auditService;
     private final Clock clock;
     private volatile Result lastResult;
 
-    public SelfCheckJob(StockMovementRepository movements, SaleRepository sales, AuditService auditService, Clock clock) {
+    public SelfCheckJob(StockMovementRepository movements, SaleRepository sales, DayClosingRepository closings,
+                        AuditService auditService, Clock clock) {
         this.movements = movements;
         this.sales = sales;
+        this.closings = closings;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -47,7 +53,8 @@ public class SelfCheckJob {
         Result result = compare(LocalDateTime.now(clock));
         lastResult = result;
         if (result.hasDifferences()) {
-            String summary = "products=" + result.stock().size() + " sales=" + result.totals().size();
+            String summary = "products=" + result.stock().size() + " sales=" + result.totals().size()
+                    + " history=" + result.history().size() + " days=" + result.days().size();
             log.warn("The self-check found differences: {}", summary);
             try {
                 auditService.record(AuditAction.SELF_CHECK_FAILED, null, null, null, summary);
@@ -59,10 +66,11 @@ public class SelfCheckJob {
 
     private Result compare(LocalDateTime now) {
         try {
-            return new Result(now, false, movements.findStockDifferences(), sales.findTotalDifferences());
+            return new Result(now, false, movements.findStockDifferences(), sales.findTotalDifferences(),
+                    movements.findHistoryDifferences(), closings.findChangedDays());
         } catch (RuntimeException e) {
             log.error("The self-check could not be finished", e);
-            return new Result(now, true, List.of(), List.of());
+            return new Result(now, true, List.of(), List.of(), List.of(), List.of());
         }
     }
 
@@ -72,15 +80,17 @@ public class SelfCheckJob {
     }
 
     public record Result(LocalDateTime checkedAt, boolean failed, List<StockDifference> stock,
-                         List<TotalDifference> totals) {
+                         List<TotalDifference> totals, List<HistoryDifference> history, List<LocalDate> days) {
 
         public Result {
             stock = List.copyOf(stock);
             totals = List.copyOf(totals);
+            history = List.copyOf(history);
+            days = List.copyOf(days);
         }
 
         public boolean hasDifferences() {
-            return !stock.isEmpty() || !totals.isEmpty();
+            return !stock.isEmpty() || !totals.isEmpty() || !history.isEmpty() || !days.isEmpty();
         }
     }
 }

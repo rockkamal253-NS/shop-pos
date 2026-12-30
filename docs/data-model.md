@@ -1,7 +1,7 @@
 # Data model
 
 Eleven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing), `V10__day_lock.sql` (`day_lock`). Hibernate only validates the schema
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing), `V10__day_lock.sql` (`day_lock`), `V11__sale_rules.sql` (rules against impossible sales), `V12__lock_sales.sql` (PostgreSQL only, like V9: locks sales, returns and closings, and makes SKU, barcode and category name unique in any letters). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -171,7 +171,8 @@ erDiagram
 | `idx_audit_occurred (occurred_at)` | Audit log by time, nightly purge of login and cart rows |
 | `idx_audit_actor (actor_username, occurred_at)` | Audit log filtered by actor |
 | `idx_audit_action (action, occurred_at)` | Audit log filtered by action |
-| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode`, `day_closings.business_date` | Exact barcode scan, login, and one closing per calendar day. SKU lookups and SKU/barcode duplicate checks ignore case, so they do not use these indexes; case-insensitive uniqueness is enforced by the app |
+| Unique: `users.username`, `categories.name`, `products.sku`, `products.barcode`, `day_closings.business_date` | Exact barcode scan, login, and one closing per calendar day. SKU lookups and duplicate checks ignore case, so they do not use these indexes |
+| Unique on `upper(...)`, PostgreSQL only (V12): `products.sku`, `products.barcode`, `categories.name` | Two people cannot save the same code or name in other letters at the same moment. If such values already exist, V12 stops and names them: change one of each, then start the app again |
 
 ## The stock ledger
 

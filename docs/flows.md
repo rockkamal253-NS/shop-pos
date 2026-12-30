@@ -201,7 +201,9 @@ returns and closing all use it.
 flowchart TD
     start["03:15, or the app starts"] --> stock["Stock of each product =<br/>sum of its movements?"]
     stock --> total["Total of each sale =<br/>its lines minus the discount?"]
-    total --> equal{"All equal?"}
+    total --> history["Items in each sale, void and return =<br/>its movements?"]
+    history --> days["Each closed day =<br/>its saved closing?"]
+    days --> equal{"All equal?"}
     equal -- yes --> quiet["No message"]
     equal -- no --> warn["Red message on the dashboard,<br/>SELF_CHECK_FAILED row in the audit log"]
     stock -. database error .-> broken["Dashboard: the self-check<br/>could not be finished"]
@@ -211,14 +213,18 @@ The app always changes both sides in one transaction. So a difference means a bu
 database by hand. The check only reports and never changes a number, because it cannot know which side is right. The
 dashboard shows the last result until the next run.
 
+What it cannot see: a changed price on a day that is not closed yet, or a change made on both sides. So close every
+day. A day that was closed before version V10 and got more sales afterwards is also reported.
+
 **What to do with a difference:**
 
 1. Do not adjust the stock yet. An adjustment changes the stock **and** adds a movement, so the difference stays.
 2. Open the product or the sale from the message, and look at the audit log for the time around the first
    `SELF_CHECK_FAILED` row. The difference started after the last run without such a row.
-3. For a product, count the real items. For a sale, compare it with the paper receipt.
-4. Keep a fresh backup, then let somebody who knows the database correct the wrong side by hand, and restart the
-   app to run the check again.
+3. For a product, count the real items. For a sale, compare it with the paper receipt. For a closed day, compare the
+   closing page with an older backup.
+4. Keep a fresh backup, then let somebody who knows the database correct the wrong side by hand (the locks of V9
+   and V12 must be switched off for that and on again after it), and restart the app to run the check again.
 
 ## Adjust stock (UC13)
 

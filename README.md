@@ -55,13 +55,13 @@ src/main/java/com/example/shoppos/  (package by feature)
   inventory/ StockMovement, manual adjustments, movement history
   sale/      Sale/SaleItem, session cart, one-tx checkout + void, POS, receipts, history
   dashboard/ Admin dashboard (today's sales, low stock, top 5, warnings)
-  selfcheck/ nightly check that stock and sale totals add up
+  selfcheck/ nightly check that stock, sales and closings add up
   report/    Profit report + end-of-day closing (admin)
   day/       The rule that nothing changes on a closed day
   audit/     audit_log recording (logins, user admin, voids, product/stock changes) + nightly login purge
 src/main/resources/
-  db/migration/V1..V8, V10   Flyway schema (portable H2/PostgreSQL SQL); next change is V11
-  db/postgresql, db/h2       V9: SQL for one database only (history lock on PostgreSQL)
+  db/migration/V1..V8, V10, V11   Flyway schema (portable H2/PostgreSQL SQL); next change is V13
+  db/postgresql, db/h2       V9, V12: SQL for one database only (locks on PostgreSQL)
   templates/                 Thymeleaf pages + fragments (layout, icons, POS)
   static/                    app.css (local Tailwind build), app.js, vendored htmx, Inter font
 scripts/build-css.sh         rebuilds CSS via the Tailwind standalone CLI (no CDN at runtime)

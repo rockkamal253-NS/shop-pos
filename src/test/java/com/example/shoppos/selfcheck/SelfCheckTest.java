@@ -1,5 +1,6 @@
 package com.example.shoppos.selfcheck;
 
+import com.example.shoppos.HistoryLock;
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditEntry;
 import com.example.shoppos.audit.AuditRepository;
@@ -129,7 +130,7 @@ class SelfCheckTest {
 
     private void change(String sql, Object... values) {
         entityManager.flush();
-        assertThat(jdbc.update(sql, values)).isEqualTo(1);
+        HistoryLock.without(jdbc, () -> assertThat(jdbc.update(sql, values)).isEqualTo(1));
         entityManager.clear();
     }
 
@@ -168,11 +169,14 @@ class SelfCheckTest {
         adjust(MovementType.DAMAGE, null);
         adjust(MovementType.CORRECTION, StockAdjustForm.Direction.INCREASE);
         adjust(MovementType.CORRECTION, StockAdjustForm.Direction.DECREASE);
+        closings.close(LocalDate.now(), BigDecimal.ZERO, BigDecimal.ZERO, admin);
 
         job.run();
 
         assertThat(job.lastResult().stock()).isEmpty();
         assertThat(job.lastResult().totals()).isEmpty();
+        assertThat(job.lastResult().history()).isEmpty();
+        assertThat(job.lastResult().days()).isEmpty();
         assertThat(job.lastResult().failed()).isFalse();
         assertThat(alarms()).isEmpty();
         assertThat(page("/admin/dashboard")).contains("</html>").doesNotContain("do not add up", "self-check");
@@ -184,7 +188,7 @@ class SelfCheckTest {
         Product untouched = product("Check Empty", 0);
         change("update products set stock_quantity = 8 where id = ?", tea.getId());
         change("update products set stock_quantity = 5 where id = ?", untouched.getId());
-        change("update sales set total = 7.00 where id = ?", sale.getId());
+        change("update sales set subtotal = 7.99, total = 7.00 where id = ?", sale.getId());
 
         job.run();
 
@@ -195,7 +199,7 @@ class SelfCheckTest {
         assertThat(result.totals()).hasSize(1);
         assertThat(result.totals().get(0).getSaleId()).isEqualTo(sale.getId());
         assertThat(result.totals().get(0).getExpectedTotal()).isEqualByComparingTo("9.00");
-        assertThat(alarms()).extracting(AuditEntry::getDetails).containsExactly("products=2 sales=1");
+        assertThat(alarms()).extracting(AuditEntry::getDetails).containsExactly("products=2 sales=1 history=0 days=0");
         assertThat(alarms()).extracting(AuditEntry::getTargetType).containsOnlyNulls();
 
         assertThat(page("/admin/dashboard")).contains("Some numbers do not add up", "stock 8, movements 17",
@@ -211,6 +215,48 @@ class SelfCheckTest {
         change("delete from sale_items where sale_id = ?", sale.getId());
         job.run();
         assertThat(job.lastResult().totals()).extracting("saleId").containsExactly(sale.getId());
+    }
+
+    @Test
+    void deletedSaleIsFoundInTheStockHistory() throws Exception {
+        Sale sale = sale(3, DiscountType.NONE, "0");
+        change("delete from sale_items where sale_id = ?", sale.getId());
+        change("delete from sales where id = ?", sale.getId());
+
+        job.run();
+
+        assertThat(job.lastResult().history()).extracting("reference", "productId", "inSales", "inHistory")
+                .containsExactly(tuple("SALE #" + sale.getId(), tea.getId(), 0L, 3L));
+        assertThat(alarms()).extracting(AuditEntry::getDetails).containsExactly("products=0 sales=0 history=1 days=0");
+        assertThat(page("/admin/dashboard")).contains("stock history: 1",
+                "SALE #" + sale.getId() + ", sales 0, stock history 3", "</html>");
+    }
+
+    @Test
+    void changedQuantityAndVoidWithoutStockAreFound() {
+        Sale changed = sale(3, DiscountType.NONE, "0");
+        Sale voided = sale(2, DiscountType.NONE, "0");
+        change("update sale_items set quantity = 1, line_total = unit_price where sale_id = ?", changed.getId());
+        change("update sales set status = 'VOIDED', voided_at = created_at, voided_by_id = cashier_id where id = ?", voided.getId());
+
+        job.run();
+
+        assertThat(job.lastResult().history()).extracting("reference", "inSales", "inHistory").containsExactlyInAnyOrder(
+                tuple("SALE #" + changed.getId(), 1L, 3L), tuple("VOID #" + voided.getId(), 2L, 0L));
+    }
+
+    @Test
+    void loweredPriceOnAClosedDayIsFound() throws Exception {
+        Sale sale = sale(3, DiscountType.NONE, "0");
+        closings.close(LocalDate.now(), BigDecimal.ZERO, BigDecimal.ZERO, admin);
+        change("update sale_items set unit_price = 1, line_total = 3 where sale_id = ?", sale.getId());
+        change("update sales set subtotal = 3, total = 3 where id = ?", sale.getId());
+
+        job.run();
+
+        assertThat(job.lastResult().days()).containsExactly(LocalDate.now());
+        assertThat(page("/admin/dashboard")).contains("Closed days that changed after the closing: 1",
+                "/admin/reports/closing?date=" + LocalDate.now(), "</html>");
     }
 
     @Test
