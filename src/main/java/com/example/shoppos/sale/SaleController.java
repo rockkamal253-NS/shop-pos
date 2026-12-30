@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.user.CurrentUserService;
@@ -26,8 +27,11 @@ public class SaleController {
     private final SaleService sales;
     private final UserAdminService users;
     private final CurrentUserService currentUser;
+    private final BusinessDays days;
 
-    public SaleController(SaleService sales, UserAdminService users, CurrentUserService currentUser) {
+    public SaleController(SaleService sales, UserAdminService users, CurrentUserService currentUser,
+                          BusinessDays days) {
+        this.days = days;
         this.sales = sales;
         this.users = users;
         this.currentUser = currentUser;
@@ -66,6 +70,7 @@ public class SaleController {
         Sale sale = sales.get(id);
         model.addAttribute("sale", sale);
         model.addAttribute("dayClosed", sales.isDayClosed(sale));
+        model.addAttribute("todayClosed", days.isTodayClosed());
         return "sale/detail";
     }
 

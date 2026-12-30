@@ -1,5 +1,7 @@
 package com.example.shoppos.report;
 
+import com.example.shoppos.day.DayClosingRepository;
+import com.example.shoppos.day.DayClosing;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
@@ -308,6 +310,9 @@ class DayClosingServiceTest {
         Product p = product("Item", "10.00", 50);
         Sale s1 = completeSale(p, 1, PaymentMethod.CASH, cashier);
         setTimestamps(s1.getId(), LocalDateTime.of(2026, 5, 15, 9, 0), null);
+        // Made before the closing, because the app refuses a sale afterwards. Only the database can still change the day.
+        Sale s2 = completeSale(p, 2, PaymentMethod.CASH, cashier);
+        setTimestamps(s2.getId(), LocalDateTime.of(2026, 5, 14, 18, 0), null);
 
         LocalDate may15 = LocalDate.of(2026, 5, 15);
         dayClosingService.close(may15, BigDecimal.ZERO, new BigDecimal("10.00"), admin);
@@ -315,7 +320,6 @@ class DayClosingServiceTest {
         DayClosingService.DaySummary beforeExtra = dayClosingService.day(may15);
         assertFalse(beforeExtra.changedAfterClosing());
 
-        Sale s2 = completeSale(p, 2, PaymentMethod.CASH, cashier);
         setTimestamps(s2.getId(), LocalDateTime.of(2026, 5, 15, 18, 0), null);
 
         DayClosingService.DaySummary afterExtra = dayClosingService.day(may15);

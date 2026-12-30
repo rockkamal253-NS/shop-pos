@@ -1,5 +1,7 @@
 package com.example.shoppos.report;
 
+import com.example.shoppos.day.DayClosingRepository;
+import com.example.shoppos.day.DayClosing;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
 import com.example.shoppos.product.Product;

@@ -1,5 +1,7 @@
 package com.example.shoppos.report;
 
+import com.example.shoppos.common.web.BusinessRuleException;
+import com.example.shoppos.day.DayClosing;
 import com.example.shoppos.dashboard.DashboardService;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
@@ -40,10 +42,10 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
@@ -243,7 +245,7 @@ class ReturnReportsTest {
         assertEquals(new BigDecimal("0.00"), closing.getCashDifference());
         assertFalse(dayClosingService.day(LocalDate.of(2026, 12, 5)).changedAfterClosing());
 
-        // Another return after closing triggers changedAfterClosing warning on 5 Dec.
+        // Another return on the closed day is refused, so the saved report stays right.
         Sale reloaded = saleService.get(sale.getId());
         Long teaItemId = reloaded.getItems().stream()
                 .filter(i -> i.getProductId().equals(tea.getId())).findFirst().orElseThrow().getId();
@@ -255,11 +257,12 @@ class ReturnReportsTest {
         line.setQuantity(1);
         line.setRestock(true);
         form.setLines(List.of(line));
-        saleReturnService.returnItems(reloaded.getId(), form, admin);
+        assertThrows(BusinessRuleException.class,
+                () -> saleReturnService.returnItems(reloaded.getId(), form, admin));
         entityManager.flush();
         entityManager.clear();
 
-        assertTrue(dayClosingService.day(LocalDate.of(2026, 12, 5)).changedAfterClosing());
+        assertFalse(dayClosingService.day(LocalDate.of(2026, 12, 5)).changedAfterClosing());
     }
 
     @Test

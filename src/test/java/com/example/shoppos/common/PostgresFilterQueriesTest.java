@@ -1,5 +1,7 @@
 package com.example.shoppos.common;
 
+import com.example.shoppos.day.DayClosingRepository;
+import com.example.shoppos.day.DayClosing;
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditEntry;
 import com.example.shoppos.audit.AuditRepository;
@@ -10,8 +12,6 @@ import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
-import com.example.shoppos.report.DayClosing;
-import com.example.shoppos.report.DayClosingRepository;
 import com.example.shoppos.sale.DiscountType;
 import com.example.shoppos.sale.PaymentMethod;
 import com.example.shoppos.sale.Sale;

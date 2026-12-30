@@ -127,7 +127,7 @@
                       method="post"
                       th:object="${form}"
                       class="card p-5"
-                      data-confirm="Close this day? A closing cannot be changed or deleted afterwards."
+                      th:data-confirm="${isToday ? 'Close today? The register stops until midnight: nothing can be sold, voided or returned. This cannot be undone.' : 'Close this day? A closing cannot be changed or deleted afterwards.'}"
                       data-confirm-title="Close day">
                     <h2 class="text-base font-semibold text-slate-900">Count drawer &amp; close day</h2>
                     <div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -146,6 +146,9 @@
                             <span class="field-error" th:if="${#fields.hasErrors('countedCash')}" th:errors="*{countedCash}"></span>
                         </div>
                     </div>
+                    <p th:if="${isToday}" class="mt-4 text-xs text-slate-500">
+                        Close today only after the last sale. The register stops until midnight.
+                    </p>
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary">
                             <svg th:replace="~{fragments/icons :: check('h-4 w-4')}"></svg>

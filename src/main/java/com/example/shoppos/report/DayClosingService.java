@@ -1,5 +1,8 @@
 package com.example.shoppos.report;
 
+import com.example.shoppos.day.DayClosingRepository;
+import com.example.shoppos.day.DayClosing;
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.sale.PaymentMethod;
 import com.example.shoppos.sale.Sale;
@@ -28,15 +31,18 @@ public class DayClosingService {
     private final SaleRepository sales;
     private final SaleReturnRepository saleReturns;
     private final DayClosingRepository dayClosings;
+    private final BusinessDays days;
     private final Clock clock;
 
     public DayClosingService(SaleRepository sales,
                              SaleReturnRepository saleReturns,
                              DayClosingRepository dayClosings,
+                             BusinessDays days,
                              Clock clock) {
         this.sales = sales;
         this.saleReturns = saleReturns;
         this.dayClosings = dayClosings;
+        this.days = days;
         this.clock = clock;
     }
 
@@ -106,7 +112,8 @@ public class DayClosingService {
         if (effectiveDate.isAfter(today)) {
             throw new BusinessRuleException("You cannot close a day that has not started yet.");
         }
-        if (dayClosings.findByBusinessDate(effectiveDate).isPresent()) {
+        days.startClosing();
+        if (days.isClosed(effectiveDate)) {
             throw new BusinessRuleException("This day is already closed.");
         }
 

@@ -1,7 +1,7 @@
 # Data model
 
-Ten tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
-`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing). Hibernate only validates the schema
+Eleven tables, created by Flyway: `V1__init.sql` (schema), `V2__sale_version.sql` (`sales.version`),
+`V3__sale_item_unit_cost.sql` (`sale_items.unit_cost`), `V4__audit_log.sql` (`audit_log`), `V5__sale_void_reason.sql` (`sales.void_reason`), `V6__day_closings.sql` (`day_closings`), `V7__sale_returns.sql` (`sale_returns`, `sale_return_items`, `RETURN_RESTORE` movement type), `V8__sale_checkout_key.sql` (`sales.checkout_key`), `V9__lock_history.sql` (PostgreSQL only: triggers that refuse changes to `audit_log` and `stock_movements`, in `db/postgresql`; the H2 file does nothing), `V10__day_lock.sql` (`day_lock`). Hibernate only validates the schema
 (`ddl-auto: validate`); it never changes it. All SQL is portable between H2 and PostgreSQL.
 
 ## Tables and relationships
@@ -152,7 +152,7 @@ erDiagram
   deleted (deactivate it instead); a category with products cannot be deleted; sales are voided, not removed.
 - **Database checks back up the code:** non-negative prices and stock, `quantity > 0`, `unit_cost >= 0`,
   and fixed value lists for role, discount type, payment method, sale status and movement type.
-- **Day closings are saved snapshots.** One closing per calendar day (`business_date`), never edited or deleted once saved; cash and card refunds count on the day of the void or return.
+- **Day closings are saved snapshots.** One closing per calendar day (`business_date`), never edited or deleted once saved; nothing can be sold, voided or returned on a closed day (`day_lock` is the one-row table that makes closing and changes wait for each other); cash and card refunds count on the day of the void or return.
 - **Returns.** A return counts on its own day (not the sale's day), refunds never add up to more than the sale total (cumulative rounding formula), and returns are never edited or deleted.
 
 ## Indexes
