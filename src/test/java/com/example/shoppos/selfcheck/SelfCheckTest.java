@@ -246,6 +246,13 @@ class SelfCheckTest {
     }
 
     @Test
+    void dayIsSavedWithItsOwnDate() {
+        closings.close(LocalDate.now(), BigDecimal.ZERO, BigDecimal.ZERO, admin);
+        assertThat(jdbc.queryForObject("select cast(business_date as varchar(10)) from day_closings", String.class))
+                .as("the date in the database, not shifted by the time zone of the computer").isEqualTo(LocalDate.now().toString());
+    }
+
+    @Test
     void loweredPriceOnAClosedDayIsFound() throws Exception {
         Sale sale = sale(3, DiscountType.NONE, "0");
         closings.close(LocalDate.now(), BigDecimal.ZERO, BigDecimal.ZERO, admin);
