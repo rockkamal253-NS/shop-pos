@@ -21,7 +21,7 @@ flowchart LR
         boot --- mem
     end
 
-    db[("PostgreSQL<br/>schema by Flyway V1-V6")]
+    db[("PostgreSQL<br/>schema by Flyway V1-V9")]
     backup["Nightly pg_dump, encrypted<br/>copied to a second place"]
 
     till -- "HTTPS" --> proxy
@@ -40,7 +40,7 @@ flowchart LR
 - Startup refuses to run without a `dev`, `test` or `prod` profile (`ShopPosApplication.requireKnownProfile`).
   In `prod` it also refuses a missing, default (`admin123`) or weak `APP_ADMIN_PASSWORD` (`AdminSeedRunner`, first start only, when the admin user does not exist yet).
 - Dev uses an H2 file database (`./data/shoppos`), tests use in-memory H2, and the PostgreSQL-specific
-  queries are also tested against a real PostgreSQL container (Testcontainers). All use the same migrations.
+  queries are also tested against a real PostgreSQL container (Testcontainers). All use the same migrations, except the history lock (V9), which only PostgreSQL has.
 
 ## Layers and packages
 

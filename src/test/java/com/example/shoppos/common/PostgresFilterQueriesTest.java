@@ -848,7 +848,6 @@ class PostgresFilterQueriesTest {
 
     @Test
     void auditSearch_handlesNullFiltersEachFilterAndAllTogetherWithSortAndPaging() {
-        auditRepository.deleteAll();
         LocalDateTime t1 = LocalDateTime.of(2026, 12, 20, 10, 0);
         LocalDateTime t2 = LocalDateTime.of(2026, 12, 21, 10, 0);
         LocalDateTime t3 = LocalDateTime.of(2026, 12, 22, 10, 0);

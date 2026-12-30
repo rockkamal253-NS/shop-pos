@@ -5,6 +5,8 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # {vendor} is h2 or postgresql: for SQL that only one of them understands.
+    locations: classpath:db/migration,classpath:db/{vendor}
   web:
     resources:
       # Browsers keep CSS, JS and fonts for a year. The file name contains a hash of the content,

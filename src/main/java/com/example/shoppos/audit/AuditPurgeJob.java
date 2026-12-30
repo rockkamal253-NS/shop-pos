@@ -26,6 +26,10 @@ public class AuditPurgeJob {
             AuditAction.CART_ABANDONED
     );
 
+    /** The database refuses to delete younger rows (V9), so a shorter setting must not reach it. */
+    private static final int MIN_LOGIN_DAYS = 90;
+    private static final int MIN_CART_DAYS = 365;
+
     private final AuditRepository repository;
     private final Clock clock;
     private final int loginRetentionDays;
@@ -37,8 +41,15 @@ public class AuditPurgeJob {
                        @Value("${app.audit.cart-retention-days:365}") int cartRetentionDays) {
         this.repository = repository;
         this.clock = clock;
-        this.loginRetentionDays = loginRetentionDays;
-        this.cartRetentionDays = cartRetentionDays;
+        this.loginRetentionDays = atLeast(MIN_LOGIN_DAYS, loginRetentionDays, "login");
+        this.cartRetentionDays = atLeast(MIN_CART_DAYS, cartRetentionDays, "cart");
+    }
+
+    private static int atLeast(int minimum, int days, String kind) {
+        if (days < minimum) {
+            log.warn("app.audit.{}-retention-days is {}, but the rows are kept for at least {} days", kind, days, minimum);
+        }
+        return Math.max(minimum, days);
     }
 
     @Scheduled(cron = "0 0 3 * * *", zone = "${app.timezone:Africa/Cairo}")
