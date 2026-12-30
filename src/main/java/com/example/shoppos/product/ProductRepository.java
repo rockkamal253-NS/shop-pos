@@ -47,4 +47,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @EntityGraph(attributePaths = "category")
     @Query("select p from Product p where p.active = true and p.stockQuantity <= p.lowStockThreshold order by p.stockQuantity asc")
     List<Product> findLowStock(Pageable pageable);
+
+    @Query("select count(p) from Product p where p.active = true and p.stockQuantity <= p.lowStockThreshold")
+    long countLowStock();
 }

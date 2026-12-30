@@ -21,8 +21,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     boolean existsByIdAndEnabledTrueAndRoleAndPassword(Long id, Role role, String password);
 
-    List<User> findByRoleOrderByIdAsc(Role role);
-
     /** Locks these users until the transaction ends, so two changes that depend on each other run one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.role = :role order by u.id")

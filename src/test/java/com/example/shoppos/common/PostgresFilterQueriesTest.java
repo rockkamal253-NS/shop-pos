@@ -274,6 +274,8 @@ class PostgresFilterQueriesTest {
         List<Product> lowStock = productRepository.findLowStock(PageRequest.of(0, 10));
         assertThat(lowStock).extracting(Product::getId).containsExactly(p0.getId(), p2.getId(), p4.getId());
 
+        assertThat(productRepository.countLowStock()).isEqualTo(3);
+
         List<Product> lowStockPage = productRepository.findLowStock(PageRequest.of(0, 2));
         assertThat(lowStockPage).extracting(Product::getId).containsExactly(p0.getId(), p2.getId());
     }
@@ -584,7 +586,7 @@ class PostgresFilterQueriesTest {
         assertThat(emptyPage.getContent()).isEmpty();
     }
 
-    // --- UserRepository: findByUsername, existsByUsername, findByRoleOrderByIdAsc ---
+    // --- UserRepository: findByUsername, existsByUsername ---
 
     @Test
     void user_findByUsername_returnsUserOrEmpty() {
@@ -599,18 +601,6 @@ class PostgresFilterQueriesTest {
     void user_existsByUsername_returnsTrueForExistingUser() {
         assertThat(userRepository.existsByUsername("cashier1")).isTrue();
         assertThat(userRepository.existsByUsername("nonexistent")).isFalse();
-    }
-
-    @Test
-    void user_findByRoleOrderByIdAsc_returnsUsersOrderedById() {
-        List<User> cashiers = userRepository.findByRoleOrderByIdAsc(Role.CASHIER);
-        assertThat(cashiers).hasSize(2);
-        assertThat(cashiers.get(0).getUsername()).isEqualTo("cashier1");
-        assertThat(cashiers.get(1).getUsername()).isEqualTo("cashier2");
-        assertThat(cashiers.get(0).getId()).isLessThan(cashiers.get(1).getId());
-
-        List<User> admins = userRepository.findByRoleOrderByIdAsc(Role.ADMIN);
-        assertThat(admins).isEmpty();
     }
 
     // --- Profit report queries: summarizeCompletedBetween, findProductProfits ---

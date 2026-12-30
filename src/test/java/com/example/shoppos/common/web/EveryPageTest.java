@@ -117,12 +117,14 @@ class EveryPageTest {
         pages.put("/categories", "/categories");
         pages.put("/categories/new", "/categories/new");
         pages.put("/categories/{id}/edit", "/categories/" + category.getId() + "/edit");
+        pages.put("/categories/{id}", "/categories/" + category.getId());
         pages.put("/inventory/adjust", "/inventory/adjust");
         pages.put("/inventory/movements", "/inventory/movements?productId=" + product.getId());
         pages.put("/pos", "/pos");
         pages.put("/products", "/products");
         pages.put("/products/new", "/products/new");
         pages.put("/products/{id}/edit", "/products/" + product.getId() + "/edit");
+        pages.put("/products/{id}", "/products/" + product.getId());
         pages.put("/sales", "/sales");
         pages.put("/sales/{id}", "/sales/" + sale.getId());
         pages.put("/sales/{id}/receipt", "/sales/" + sale.getId() + "/receipt");

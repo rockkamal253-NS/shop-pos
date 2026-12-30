@@ -1,5 +1,6 @@
 package com.example.shoppos.product;
 
+import org.springframework.test.web.servlet.MvcResult;
 import com.example.shoppos.user.UserPrincipal;
 import com.example.shoppos.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,5 +109,46 @@ class ProductFormErrorsTest {
     void productWithoutHistoryCanBeDeleted() throws Exception {
         mvc.perform(post("/products/" + product.getId() + "/delete").with(csrf()).with(user(admin()))).andExpect(redirectedUrl("/products"));
         assertThat(products.existsById(product.getId())).isFalse();
+    }
+
+    @Test
+    void productWithVeryHighStockCanBeEdited() throws Exception {
+        product.setStockQuantity(1_500_000);
+        products.saveAndFlush(product);
+        Map<String, String> values = goodValues();
+        values.put("stockQuantity", "1500000"); // the hidden field of a page opened before the update
+
+        var request = post("/products/" + product.getId()).with(csrf()).with(user(admin()));
+        values.forEach(request::param);
+        mvc.perform(request).andExpect(redirectedUrl("/products"));
+
+        assertThat(products.findById(product.getId()).orElseThrow().getName()).isEqualTo("Typed name");
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(1_500_000);
+        assertRefused("/products", "stockQuantity", "1000000");
+        assertRefused("/products", "stockQuantity", "");
+    }
+
+    @Test
+    void conflictAfterARefusedFormLeadsBackToTheEditPage() throws Exception {
+        // After a refused form the browser is at /products/{id}, so the message is sent to that address.
+        String url = "/products/" + product.getId();
+        Map<String, String> values = goodValues();
+        values.put("version", String.valueOf(product.getVersion() + 7));
+        var request = post(url).with(csrf()).with(user(admin())).header("Referer", "http://localhost" + url);
+        values.forEach(request::param);
+        MvcResult refused = mvc.perform(request).andExpect(redirectedUrl(url)).andReturn();
+
+        String html = mvc.perform(get(url).with(user(admin())).flashAttrs(refused.getFlashMap()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Someone else updated this record just now", "value=\"Form tea\"");
+        assertThat(html.trim()).endsWith("</html>");
+    }
+
+    @Test
+    void categoryAddressAfterARefusedFormOpensItsEditPage() throws Exception {
+        String html = mvc.perform(get("/categories/" + category.getId()).with(user(admin())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("value=\"Form error test\"");
     }
 }

@@ -292,4 +292,26 @@ class SaleReturnControllerTest {
                 .andExpect(view().name("inventory/adjust"))
                 .andExpect(content().string(containsString("This adjustment type is reserved for sales.")));
     }
+
+    @Test
+    void veryLongSaleCanBeReturned() throws Exception {
+        Cart cart = new Cart();
+        for (int i = 0; i < 300; i++) {
+            int n = SEQ.incrementAndGet();
+            Product p = products.save(new Product("Long " + n, "LONG-" + n, "LONG-" + n, tea.getCategory(),
+                    new BigDecimal("1.00"), new BigDecimal("2.00"), 5, 1, true));
+            cart.getItems().put(p.getId(), 1);
+        }
+        cart.setPaymentMethod(PaymentMethod.CARD);
+        Sale sale = saleService.completeSale(cart, cashier);
+
+        var request = post("/sales/" + sale.getId() + "/return").with(user(adminPrincipal)).with(csrf())
+                .param("version", String.valueOf(sale.getVersion())).param("reason", "Returned");
+        for (int i = 0; i < 300; i++) {
+            request.param("lines[" + i + "].saleItemId", String.valueOf(sale.getItems().get(i).getId()));
+            request.param("lines[" + i + "].quantity", i == 299 ? "1" : "");
+        }
+        mockMvc.perform(request).andExpect(redirectedUrl("/sales/" + sale.getId()))
+                .andExpect(flash().attributeExists("toastSuccess"));
+    }
 }

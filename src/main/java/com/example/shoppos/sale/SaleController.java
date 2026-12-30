@@ -57,7 +57,7 @@ public class SaleController {
         LocalDateTime to = filter.getTo() != null ? filter.getTo().plusDays(1).atStartOfDay() : null;
         Page<Sale> result = sales.search(from, to, filter.getCashierId(), page);
         model.addAttribute("page", result);
-        model.addAttribute("cashiers", users.listCashiers());
+        model.addAttribute("sellers", users.listUsers());
         return "sale/list";
     }
 

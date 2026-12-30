@@ -1,5 +1,9 @@
 package com.example.shoppos.inventory;
 
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.mock.web.MockHttpSession;
 import com.example.shoppos.product.Category;
 import com.example.shoppos.product.CategoryRepository;
 import com.example.shoppos.product.Product;
@@ -24,6 +28,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -252,15 +258,16 @@ class InventoryPagesTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void salesListAsAdminIncludesCashierAndExcludesAdminInModel() throws Exception {
+    void salesListCanBeFilteredByCashiersAndAdmins() throws Exception {
         MvcResult result = mvc.perform(get("/sales").with(user(new UserPrincipal(admin))))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        List<User> cashiers = (List<User>) result.getModelAndView().getModel().get("cashiers");
-        assertThat(cashiers).extracting(User::getUsername)
-                .contains(cashier.getUsername())
-                .doesNotContain(admin.getUsername());
+        List<User> sellers = (List<User>) result.getModelAndView().getModel().get("sellers");
+        assertThat(sellers).extracting(User::getUsername)
+                .contains(cashier.getUsername(), admin.getUsername());
+        assertThat(result.getResponse().getContentAsString())
+                .contains(">Inv Test Cashier</option>", ">Inv Test Admin</option>");
     }
 
     @SuppressWarnings("unchecked")
@@ -273,5 +280,48 @@ class InventoryPagesTest {
                 .andReturn();
         assertThat(result.getResponse().getContentAsString().trim()).endsWith("</html>");
         return (Page<StockMovement>) result.getModelAndView().getModel().get("page");
+    }
+
+    @Test
+    void sameFormSentTwiceIsSavedOnce() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String key = openForm(session);
+
+        send(session, key, "3").andExpect(redirectedUrl("/inventory/movements?productId=" + product.getId()));
+        send(session, key, "3").andExpect(redirectedUrl("/inventory/movements?productId=" + product.getId()))
+                .andExpect(flash().attribute("toastSuccess", containsString("already saved")));
+
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(10);
+
+        send(session, openForm(session), "3");
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(13);
+    }
+
+    @Test
+    void refusedFormCanBeCorrectedAndSentAgain() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String key = openForm(session);
+
+        String html = send(session, key, "0").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(formKey(html)).isEqualTo(key);
+
+        send(session, key, "2").andExpect(status().is3xxRedirection());
+        assertThat(products.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(9);
+    }
+
+    private String openForm(MockHttpSession session) throws Exception {
+        return formKey(mvc.perform(get("/inventory/adjust").param("productId", product.getId().toString())
+                .session(session).with(user(new UserPrincipal(admin)))).andReturn().getResponse().getContentAsString());
+    }
+
+    private static String formKey(String html) {
+        Matcher key = Pattern.compile("name=\"formKey\" value=\"([^\"]+)\"").matcher(html);
+        return key.find() ? key.group(1) : "";
+    }
+
+    private ResultActions send(MockHttpSession session, String key, String quantity) throws Exception {
+        return mvc.perform(post("/inventory/adjust").session(session).with(user(new UserPrincipal(admin))).with(csrf())
+                .param("formKey", key).param("productId", product.getId().toString())
+                .param("type", "RECEIVE").param("quantity", quantity).param("note", "Delivery"));
     }
 }

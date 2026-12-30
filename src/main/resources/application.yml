@@ -19,6 +19,9 @@ spring:
             paths: /css/**,/js/**,/vendor/**,/fonts/**,/favicon*.svg
 
 server:
+  tomcat:
+    # The return page sends 4 fields for each line of the sale, so the default of 1000 is too low for long sales.
+    max-parameter-count: 8100
   compression:
     enabled: true
     # Only public files. Pages are not compressed, because they contain secrets such as the CSRF token.

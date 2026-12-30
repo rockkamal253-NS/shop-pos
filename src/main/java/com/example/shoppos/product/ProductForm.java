@@ -14,6 +14,10 @@ import java.math.BigDecimal;
 /** Create/edit product form. Stock is only set on create; edits go through Stock adjustments. */
 public class ProductForm {
 
+    /** Rules for a new product only. An edit never changes the stock, which can be higher than a form accepts. */
+    public interface OnCreate {
+    }
+
     private Long id;
 
     private Long version;
@@ -43,9 +47,9 @@ public class ProductForm {
     @DecimalMax(value = "9999999999.99", message = "Price is too large.")
     private BigDecimal sellPrice;
 
-    @NotNull(message = "Initial stock is required.")
-    @Min(value = 0, message = "Stock cannot be negative.")
-    @Max(value = 999999, message = "Stock is too large.")
+    @NotNull(message = "Initial stock is required.", groups = OnCreate.class)
+    @Min(value = 0, message = "Stock cannot be negative.", groups = OnCreate.class)
+    @Max(value = 999999, message = "Stock is too large.", groups = OnCreate.class)
     private Integer stockQuantity;
 
     @NotNull(message = "Low-stock threshold is required.")
