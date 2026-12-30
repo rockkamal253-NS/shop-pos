@@ -34,6 +34,10 @@ Creating, enabling or disabling a user and resetting a password are saved in the
 row, so none of them can happen without a record. Disabling an admin locks all admin rows first, so two admins
 who disable each other at the same moment cannot leave the shop without an admin.
 
+Every change of a saved user locks the user's row first and works on the newest values. So an own password change
+cannot enable a user again whom an admin disabled at that moment, and cannot replace a password an admin just set:
+it is refused, and the user has to sign in again. The other way round, disabling a user keeps a new password.
+
 Defence in depth: the services check the role too, with `@PreAuthorize`. So an admin action stays admin-only even if
 a URL rule is changed by mistake or a new page is added without one. Products, categories, users, dashboard, reports,
 returns and the audit log are locked as a whole class; stock adjustments, the sales list and voiding are locked per
@@ -224,6 +228,9 @@ The app refuses to start when:
 | Prod and the admin password fails the password policy | `APP_ADMIN_PASSWORD is too weak:` |
 
 The admin-password checks run only when the admin user does not exist yet.
+
+The dev profile listens only on `127.0.0.1`, because its admin password is public (README). `SERVER_ADDRESS`
+changes that. Prod is not limited by default; [launch.md](launch.md) sets `SERVER_ADDRESS=127.0.0.1`.
 
 ## Known limits
 

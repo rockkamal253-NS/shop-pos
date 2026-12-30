@@ -26,6 +26,7 @@ public class AccountService {
         this.auditService = auditService;
     }
 
+    /** On success {@code user} gets the new hash too, because the caller keeps this browser signed in with it. */
     @Transactional
     public boolean changePassword(User user, PasswordChangeForm form, BindingResult binding) {
         boolean trusted = TrustedBrowser.check(user.getId(), user.getPassword());
@@ -72,8 +73,16 @@ public class AccountService {
             return false;
         }
 
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        users.save(user);
+        String newHash = passwordEncoder.encode(newPassword);
+        // Checking and encoding passwords is slow, so the lock starts only here.
+        User saved = users.findByIdForUpdate(user.getId()).orElse(null);
+        if (saved == null || !saved.isEnabled() || !saved.getPassword().equals(user.getPassword())) {
+            binding.rejectValue("currentPassword", "account.changed", "Your account was changed in the meantime. Sign in again.");
+            return false;
+        }
+        saved.setPasswordHash(newHash);
+        users.save(saved);
+        user.setPasswordHash(newHash);
         loginAttemptService.loginSucceeded(user.getUsername());
         auditService.record(AuditAction.PASSWORD_CHANGED, "USER", user.getId(), user.getUsername(), null);
         return true;

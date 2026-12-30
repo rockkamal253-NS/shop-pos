@@ -280,6 +280,10 @@ sequenceDiagram
     alt any error
         Acc-->>User: form with field errors
     else ok
+        Acc->>Acc: lock the user row, read it again
+        opt disabled or password changed in the meantime
+            Acc-->>User: refused, sign in again
+        end
         Acc->>Acc: save new BCrypt hash, clear failed-login counter
         Ctl->>Sess: expireOtherSessions - keep this one
         Ctl->>Ctl: new device cookie for this browser
