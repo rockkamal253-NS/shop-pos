@@ -2,6 +2,7 @@ package com.example.shoppos.common.config;
 
 import com.example.shoppos.audit.AuditFilterForm;
 import com.example.shoppos.audit.AuditLogService;
+import com.example.shoppos.dashboard.BackupStatusService;
 import com.example.shoppos.dashboard.DashboardService;
 import com.example.shoppos.inventory.InventoryService;
 import com.example.shoppos.inventory.StockAdjustForm;
@@ -67,6 +68,8 @@ class AdminLockTest {
     @Autowired
     private DashboardService dashboard;
     @Autowired
+    private BackupStatusService backups;
+    @Autowired
     private ProfitReportService profit;
     @Autowired
     private DayClosingService closing;
@@ -93,6 +96,7 @@ class AdminLockTest {
         actions.put("reset password", () -> users.resetPassword(null, -1L, "x"));
         actions.put("disable user", () -> users.setEnabled(null, -1L, false));
         actions.put("dashboard", () -> dashboard.stats());
+        actions.put("backup status", () -> backups.status());
         actions.put("profit report", () -> profit.report(null, null));
         actions.put("day summary", () -> closing.day(null));
         actions.put("close day", () -> closing.close(null, BigDecimal.ZERO, BigDecimal.ZERO, null));

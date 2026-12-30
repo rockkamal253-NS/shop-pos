@@ -32,6 +32,10 @@ app:
   max-cashier-discount-percent: 20
   # Calendar days after a sale during which items can be returned (0 = same day only).
   return-window-days: 14
+  backup:
+    # Written by scripts/backup.sh after a good backup. Without it the dashboard warns admins. See docs/backup.md.
+    status-file: ""
+    max-age-hours: 26
   security:
     max-login-attempts: 5
     lock-minutes: 10

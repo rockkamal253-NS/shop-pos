@@ -10,14 +10,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class DashboardController {
 
     private final DashboardService dashboard;
+    private final BackupStatusService backups;
 
-    public DashboardController(DashboardService dashboard) {
+    public DashboardController(DashboardService dashboard, BackupStatusService backups) {
         this.dashboard = dashboard;
+        this.backups = backups;
     }
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
         model.addAttribute("stats", dashboard.stats());
+        model.addAttribute("backup", backups.status());
         return "dashboard/dashboard";
     }
 }

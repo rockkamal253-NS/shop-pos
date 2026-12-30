@@ -5,6 +5,17 @@
 <body>
 <div id="page-content">
 
+    <!-- Backup warning -->
+    <div th:if="${backup.state.name() != 'OK'}" role="alert"
+         class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
+        <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>
+        <p class="font-medium" th:switch="${backup.state.name()}">
+            <span th:case="'NONE'">No good backup is known. Set up the nightly backup, or check why it fails.</span>
+            <span th:case="'TOO_OLD'" th:text="|The last good backup is too old: ${@fmt.dateTime(backup.lastBackup)}. Check the nightly backup and its log.|">Too old</span>
+            <span th:case="*">The time of the last backup cannot be read. Check the backup status file.</span>
+        </p>
+    </div>
+
     <!-- Stat cards -->
     <div class="grid gap-4 md:grid-cols-3">
         <div class="card p-5">
