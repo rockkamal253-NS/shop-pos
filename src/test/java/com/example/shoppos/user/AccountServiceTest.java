@@ -15,11 +15,14 @@ import org.springframework.validation.BindingResult;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
@@ -129,6 +132,7 @@ class AccountServiceTest {
     @Test
     void successChangesHashAndNewPasswordMatches() {
         User user = createTestUser("currentPass123");
+        when(userRepository.findByIdForUpdate(any())).thenReturn(Optional.of(user));
         String originalHash = user.getPassword();
         PasswordChangeForm form = new PasswordChangeForm("currentPass123", "newPassword123", "newPassword123");
         BindingResult binding = new BeanPropertyBindingResult(form, "form");
@@ -159,6 +163,7 @@ class AccountServiceTest {
         PasswordChangeForm validForm = new PasswordChangeForm("OldStrongPass12", "Zq7xKp2mN9vL", "Zq7xKp2mN9vL");
         BindingResult validBinding = new BeanPropertyBindingResult(validForm, "form");
 
+        when(userRepository.findByIdForUpdate(any())).thenReturn(Optional.of(admin));
         boolean validResult = accountService.changePassword(admin, validForm, validBinding);
 
         assertThat(validResult).isTrue();
@@ -194,6 +199,7 @@ class AccountServiceTest {
     @Test
     void successfulPasswordChangeRecordsNoLoginFailed() {
         User user = createTestUser("currentPass123");
+        when(userRepository.findByIdForUpdate(any())).thenReturn(Optional.of(user));
         PasswordChangeForm form = new PasswordChangeForm("currentPass123", "newPassword123", "newPassword123");
         BindingResult binding = new BeanPropertyBindingResult(form, "form");
 

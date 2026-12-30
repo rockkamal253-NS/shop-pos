@@ -76,7 +76,7 @@ public class UserAdminService {
         if (targetUserId == null) {
             throw new BusinessRuleException("User not found.");
         }
-        User target = users.findById(targetUserId)
+        User target = users.findByIdForUpdate(targetUserId)
                 .orElseThrow(() -> new BusinessRuleException("User not found."));
 
         if (actingUserId != null && actingUserId.equals(targetUserId)) {
@@ -97,7 +97,9 @@ public class UserAdminService {
         if (targetUserId == null) {
             throw new BusinessRuleException("User not found.");
         }
-        User target = users.findById(targetUserId)
+        // Always the admins first, then the target: two admins who disable each other must not wait for each other.
+        List<User> admins = enabled ? List.of() : users.findByRoleForUpdate(Role.ADMIN);
+        User target = users.findByIdForUpdate(targetUserId)
                 .orElseThrow(() -> new BusinessRuleException("User not found."));
 
         if (actingUserId != null && actingUserId.equals(targetUserId)) {
@@ -105,7 +107,7 @@ public class UserAdminService {
         }
 
         if (!enabled && target.getRole() == Role.ADMIN) {
-            long otherEnabledAdmins = users.findByRoleForUpdate(Role.ADMIN).stream()
+            long otherEnabledAdmins = admins.stream()
                     .filter(u -> !isSameUser(u, target))
                     .filter(User::isEnabled)
                     .count();

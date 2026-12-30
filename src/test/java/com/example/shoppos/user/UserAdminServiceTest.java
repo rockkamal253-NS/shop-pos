@@ -133,7 +133,7 @@ class UserAdminServiceTest {
     @Test
     void resetPassword_successChangesHashAndNewPasswordMatches() {
         User target = createUser(2L, "cashier1", "oldPassword123", "Cashier One", Role.CASHIER, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
 
         userAdminService.resetPassword(1L, 2L, "newPassword123");
 
@@ -144,7 +144,7 @@ class UserAdminServiceTest {
 
     @Test
     void resetPassword_unknownTargetRejected() {
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> userAdminService.resetPassword(1L, 99L, "newPassword123"));
@@ -158,7 +158,7 @@ class UserAdminServiceTest {
     void resetPassword_targetEqualsActingUserRejectedAndHashUnchanged() {
         User target = createUser(1L, "admin", "currentPassword123", "Admin User", Role.ADMIN, true);
         String originalHash = target.getPassword();
-        when(userRepository.findById(1L)).thenReturn(Optional.of(target));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(target));
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> userAdminService.resetPassword(1L, 1L, "newPassword123"));
@@ -172,7 +172,7 @@ class UserAdminServiceTest {
     @Test
     void resetPassword_sevenCharPasswordRejected() {
         User target = createUser(2L, "cashier1", "oldPassword123", "Cashier One", Role.CASHIER, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
 
         assertThrows(BusinessRuleException.class,
                 () -> userAdminService.resetPassword(1L, 2L, "1234567"));
@@ -189,7 +189,7 @@ class UserAdminServiceTest {
         }
         assertThat(loginAttemptService.isLocked("cashier1", Role.CASHIER)).isTrue();
 
-        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
 
         userAdminService.resetPassword(1L, 2L, "newPassword123");
 
@@ -201,7 +201,7 @@ class UserAdminServiceTest {
     @Test
     void setEnabled_disablingCashierWorks() {
         User cashier = createUser(2L, "cashier1", "password123", "Cashier One", Role.CASHIER, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(cashier));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(cashier));
 
         userAdminService.setEnabled(1L, 2L, false);
 
@@ -213,7 +213,7 @@ class UserAdminServiceTest {
     @Test
     void setEnabled_disablingYourselfRejected() {
         User admin = createUser(1L, "admin", "password123", "Admin User", Role.ADMIN, true);
-        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> userAdminService.setEnabled(1L, 1L, false));
@@ -227,7 +227,7 @@ class UserAdminServiceTest {
     @Test
     void setEnabled_disablingOnlyEnabledAdminRejected() {
         User targetAdmin = createUser(2L, "admin2", "password123", "Admin Two", Role.ADMIN, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(targetAdmin));
         when(userRepository.findByRoleForUpdate(Role.ADMIN)).thenReturn(List.of(targetAdmin));
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
@@ -243,7 +243,7 @@ class UserAdminServiceTest {
     void setEnabled_disablingAdminWhenAnotherEnabledAdminExistsWorks() {
         User otherAdmin = createUser(1L, "admin1", "password123", "Admin One", Role.ADMIN, true);
         User targetAdmin = createUser(2L, "admin2", "password123", "Admin Two", Role.ADMIN, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(targetAdmin));
         when(userRepository.findByRoleForUpdate(Role.ADMIN)).thenReturn(List.of(otherAdmin, targetAdmin));
 
         userAdminService.setEnabled(1L, 2L, false);
@@ -256,7 +256,7 @@ class UserAdminServiceTest {
     @Test
     void setEnabled_reEnablingWorks() {
         User targetCashier = createUser(2L, "cashier1", "password123", "Cashier One", Role.CASHIER, false);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(targetCashier));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(targetCashier));
 
         userAdminService.setEnabled(1L, 2L, true);
 
@@ -296,7 +296,7 @@ class UserAdminServiceTest {
     @Test
     void resetPassword_adminMinimumLengthAndBlockListEnforced() {
         User targetAdmin = createUser(2L, "sec_admin", "OldStrongPass12", "Sec Admin", Role.ADMIN, true);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(targetAdmin));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(targetAdmin));
 
         BusinessRuleException shortEx = assertThrows(BusinessRuleException.class,
                 () -> userAdminService.resetPassword(1L, 2L, "Zq7xKp2mN9v"));
