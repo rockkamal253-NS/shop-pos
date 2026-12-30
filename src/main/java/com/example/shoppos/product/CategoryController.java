@@ -53,7 +53,8 @@ public class CategoryController {
         }
     }
 
-    @GetMapping("/{id}/edit")
+    /** The short address is where the browser is after a refused form; the way back must open the form too. */
+    @GetMapping({"/{id}/edit", "/{id}"})
     public String editForm(@PathVariable Long id, Model model) {
         Category category = categories.get(id);
         CategoryForm form = new CategoryForm();

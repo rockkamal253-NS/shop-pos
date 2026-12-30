@@ -9,7 +9,9 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +26,9 @@ import java.util.Map;
 @Controller
 public class SaleReturnController {
 
+    /** Spring stops at 256 lines by default. Each line sends 4 fields: see server.tomcat.max-parameter-count. */
+    private static final int MAX_LINES = 2000;
+
     private final SaleService sales;
     private final SaleReturnService returns;
     private final CurrentUserService currentUser;
@@ -37,6 +42,14 @@ public class SaleReturnController {
         this.returns = returns;
         this.currentUser = currentUser;
         this.fmt = fmt;
+    }
+
+    @InitBinder("form")
+    void acceptLongSales(WebDataBinder binder) {
+        // When a page is shown, the form already exists: nothing is read, and the limit cannot be changed any more.
+        if (binder.getTarget() == null) {
+            binder.setAutoGrowCollectionLimit(MAX_LINES);
+        }
     }
 
     @GetMapping("/sales/{id}/return")

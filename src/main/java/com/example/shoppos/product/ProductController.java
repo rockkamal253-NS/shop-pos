@@ -5,11 +5,13 @@ import com.example.shoppos.common.web.DuplicateValueException;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,7 +53,7 @@ public class ProductController {
     }
 
     @PostMapping
-    public String create(@Valid @ModelAttribute("form") ProductForm form,
+    public String create(@Validated({Default.class, ProductForm.OnCreate.class}) @ModelAttribute("form") ProductForm form,
                          BindingResult binding,
                          @AuthenticationPrincipal UserPrincipal principal,
                          Model model,
@@ -73,7 +75,8 @@ public class ProductController {
         }
     }
 
-    @GetMapping("/{id}/edit")
+    /** The short address is where the browser is after a refused form; the way back must open the form too. */
+    @GetMapping({"/{id}/edit", "/{id}"})
     public String editForm(@PathVariable Long id, Model model) {
         Product product = products.get(id);
         ProductForm form = new ProductForm();
@@ -85,7 +88,6 @@ public class ProductController {
         form.setCategoryId(product.getCategory().getId());
         form.setCostPrice(product.getCostPrice());
         form.setSellPrice(product.getSellPrice());
-        form.setStockQuantity(product.getStockQuantity());
         form.setLowStockThreshold(product.getLowStockThreshold());
         form.setActive(product.isActive());
         model.addAttribute("form", form);

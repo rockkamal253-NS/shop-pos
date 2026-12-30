@@ -114,7 +114,7 @@ class ProductEditFlowTest {
     }
 
     @Test
-    void editFormContainsHiddenStockQuantityAndVersionInputs() throws Exception {
+    void editFormContainsTheVersionAndSendsNoStock() throws Exception {
         User admin = createAdmin();
         Product product = createProduct(admin);
 
@@ -123,7 +123,7 @@ class ProductEditFlowTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).containsPattern("<input[^>]*type=\"hidden\"[^>]*name=\"stockQuantity\"");
+        assertThat(html).doesNotContain("name=\"stockQuantity\"");
         assertThat(html).containsPattern("<input[^>]*type=\"hidden\"[^>]*name=\"version\"");
     }
 

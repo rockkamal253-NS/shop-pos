@@ -45,12 +45,14 @@ public class DashboardService {
                 saleItems.findTopProducts(weekStart, PageRequest.of(0, 5));
         List<Product> lowStock = products.findLowStock(PageRequest.of(0, 10));
 
-        return new DashboardStats(todayRevenue, todayTransactions, topProducts, lowStock);
+        return new DashboardStats(todayRevenue, todayTransactions, topProducts, lowStock,
+                products.countLowStock());
     }
 
     public record DashboardStats(BigDecimal todayRevenue,
                                  long todayTransactions,
                                  List<SaleItemRepository.TopProduct> topProducts,
-                                 List<Product> lowStock) {
+                                 List<Product> lowStock,
+                                 long lowStockCount) {
     }
 }

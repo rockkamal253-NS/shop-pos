@@ -209,7 +209,9 @@ dashboard shows the last result until the next run.
 flowchart TD
     find["Admin scans or searches the product<br/>and chooses it"] --> start["Admin submits the Stock form:<br/>type, quantity, reason"] --> valid{"Quantity 1-999,999<br/>and reason given?"}
     valid -- no --> err1["Form shows the field error"]
-    valid -- yes --> type{"Type"}
+    valid -- yes --> again{"Same form<br/>already saved?"}
+    again -- yes --> once["Nothing is saved, message:<br/>already saved"]
+    again -- no --> type{"Type"}
     type -- RECEIVE --> plus["delta = +quantity"]
     type -- "CORRECTION, increase" --> plus
     type -- "CORRECTION, decrease" --> minus["delta = -quantity"]
@@ -220,6 +222,9 @@ flowchart TD
     check -- yes --> save["Save new stock (version + 1)<br/>insert movement: reference MANUAL, note = reason"]
     save --> done["Toast + movement visible in stock history"]
 ```
+
+Each opened form has its own random key. The session remembers the keys of the last 50 saved forms, and the
+session mutex lets the second request of a double click wait for the first.
 
 ## Sign in (UC1)
 

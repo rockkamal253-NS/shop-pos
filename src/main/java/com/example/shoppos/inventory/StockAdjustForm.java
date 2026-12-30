@@ -7,10 +7,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 /** Manual stock adjustment form: receive stock, correction, damage. */
 public class StockAdjustForm {
 
     public enum Direction { INCREASE, DECREASE }
+
+    /** New for each opened page, so the same page sent twice can be recognised. */
+    private UUID formKey;
 
     @NotNull(message = "Select a product.")
     private Long productId;
@@ -32,6 +37,14 @@ public class StockAdjustForm {
     @AssertTrue(message = "Choose increase or decrease for a correction.")
     public boolean isDirectionValid() {
         return type != MovementType.CORRECTION || direction != null;
+    }
+
+    public UUID getFormKey() {
+        return formKey;
+    }
+
+    public void setFormKey(UUID formKey) {
+        this.formKey = formKey;
     }
 
     public Long getProductId() {

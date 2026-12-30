@@ -236,4 +236,6 @@ changes that. Prod is not limited by default; [launch.md](launch.md) sets `SERVE
 
 - One app instance only: carts, login counters and the session registry are in memory. The session file does not change that.
 - No two-factor login.
+- A form can have at most 8,100 fields (`server.tomcat.max-parameter-count`), enough to return a sale with 2,000
+  different products. Tomcat's own limit of 1,000 was too low for a sale with more than about 250.
 - HTTPS is expected from a reverse proxy in front of the app (`forward-headers-strategy: framework`).

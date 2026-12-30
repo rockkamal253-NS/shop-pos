@@ -13,4 +13,17 @@
             row.classList.toggle('hidden', radio.value !== 'CORRECTION');
         }
     });
+
+    // A double click sends the form once. The server also checks this, for a lost or repeated request.
+    var form = row.closest('form');
+    var sent = false;
+    form.addEventListener('submit', function (e) {
+        if (sent) {
+            e.preventDefault();
+        }
+        sent = true;
+    });
+    window.addEventListener('pageshow', function () {
+        sent = false;
+    });
 })();

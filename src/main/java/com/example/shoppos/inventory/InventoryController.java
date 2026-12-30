@@ -6,6 +6,7 @@ import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductService;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.UserPrincipal;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,12 +20,20 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.WebUtils;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Controller
 @RequestMapping("/inventory")
 public class InventoryController {
+
+    /** Session attribute: the keys of the last saved forms. */
+    private static final String SAVED_FORMS = "savedStockForms";
+    private static final int MAX_SAVED_FORMS = 50;
 
     private final InventoryService inventory;
     private final ProductService products;
@@ -42,6 +51,7 @@ public class InventoryController {
                              @RequestHeader(name = "HX-Request", required = false) boolean whileTyping,
                              Model model) {
         StockAdjustForm form = new StockAdjustForm();
+        form.setFormKey(UUID.randomUUID());
         form.setProductId(productId);
         model.addAttribute("form", form);
         Page<Product> results = addProduct(productId, q, model);
@@ -59,14 +69,28 @@ public class InventoryController {
     public String adjust(@Valid @ModelAttribute("form") StockAdjustForm form,
                          BindingResult binding,
                          @AuthenticationPrincipal UserPrincipal principal,
+                         HttpSession session,
                          Model model,
                          RedirectAttributes ra) {
         if (binding.hasErrors()) {
             addProduct(form.getProductId(), null, model);
             return "inventory/adjust";
         }
+        // A double click sends the form twice. The second one waits here until the first one is saved.
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (savedForms(session).contains(form.getFormKey())) {
+                ra.addFlashAttribute("toastSuccess", "This stock change is already saved. It was not recorded twice.");
+                return "redirect:/inventory/movements?productId=" + form.getProductId();
+            }
+            return save(form, principal, session, model, ra);
+        }
+    }
+
+    private String save(StockAdjustForm form, UserPrincipal principal, HttpSession session, Model model,
+                        RedirectAttributes ra) {
         try {
             Product product = inventory.adjust(form, currentUser.getCurrent(principal));
+            rememberSaved(form.getFormKey(), session);
             ra.addFlashAttribute("toastSuccess", "Stock adjusted for \"" + FormatService.isolate(product.getName())
                     + "\". New quantity: " + product.getStockQuantity() + ".");
             return "redirect:/inventory/movements?productId=" + product.getId();
@@ -75,6 +99,24 @@ public class InventoryController {
             addProduct(form.getProductId(), null, model);
             return "inventory/adjust";
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<UUID> savedForms(HttpSession session) {
+        List<UUID> saved = (List<UUID>) session.getAttribute(SAVED_FORMS);
+        return saved != null ? saved : new ArrayList<>();
+    }
+
+    private static void rememberSaved(UUID formKey, HttpSession session) {
+        if (formKey == null) {
+            return;
+        }
+        List<UUID> saved = savedForms(session);
+        saved.add(formKey);
+        if (saved.size() > MAX_SAVED_FORMS) {
+            saved.removeFirst();
+        }
+        session.setAttribute(SAVED_FORMS, saved);
     }
 
     /** Adds the chosen product. Without one, adds and returns the first products that match the search. */

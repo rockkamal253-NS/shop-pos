@@ -88,6 +88,7 @@
 
         <form th:if="${selected}" th:action="@{/inventory/adjust}" method="post" th:object="${form}" class="card p-6">
             <div class="grid gap-5">
+                <input type="hidden" th:field="*{formKey}">
                 <input type="hidden" th:field="*{productId}">
 
                 <div>
