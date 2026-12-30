@@ -103,6 +103,7 @@ class AdminLockTest {
         actions.put("audit log", () -> auditLog.search(new AuditFilterForm(), 0));
         actions.put("sales list", () -> sales.search(null, null, null, 0));
         actions.put("void sale", () -> sales.voidSale(-1L, null, "x"));
+        actions.put("day of a sale closed", () -> sales.isDayClosed(null));
         actions.put("return items", () -> returns.returnItems(-1L, new SaleReturnForm(), null));
         return actions;
     }

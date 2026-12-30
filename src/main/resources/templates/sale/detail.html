@@ -36,7 +36,7 @@
                th:href="@{/sales/{id}/return(id=${sale.id})}" class="btn btn-secondary">
                 Return items
             </a>
-            <form th:unless="${sale.isVoided() or sale.hasReturns()}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
+            <form th:unless="${sale.isVoided() or sale.hasReturns() or dayClosed}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
                   class="flex items-center gap-2"
                   th:data-confirm="${'Void sale #' + sale.id + '? Stock will be restored for all items.'}"
                   data-confirm-title="Void sale">
@@ -49,6 +49,10 @@
             </form>
         </div>
     </div>
+
+    <p th:if="${dayClosed and !sale.isVoided() and !sale.hasReturns()}" class="mb-4 text-xs text-slate-500">
+        The day of this sale is closed, so it cannot be voided. Use Return items instead.
+    </p>
 
     <div th:if="${sale.isVoided()}" class="card mb-4 flex items-start gap-2.5 border-warning-500/40 bg-warning-50 p-4 text-warning-700">
         <svg th:replace="~{fragments/icons :: alert('h-4 w-4 mt-0.5 shrink-0')}"></svg>

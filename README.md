@@ -54,7 +54,8 @@ src/main/java/com/example/shoppos/  (package by feature)
   product/   Product + Category: entities, services, controllers, forms
   inventory/ StockMovement, manual adjustments, movement history
   sale/      Sale/SaleItem, session cart, one-tx checkout + void, POS, receipts, history
-  dashboard/ Admin dashboard (today's sales, low stock, top 5, backup warning)
+  dashboard/ Admin dashboard (today's sales, low stock, top 5, warnings)
+  selfcheck/ nightly check that stock and sale totals add up
   report/    Profit report + end-of-day closing (admin)
   audit/     audit_log recording (logins, user admin, voids, product/stock changes) + nightly login purge
 src/main/resources/

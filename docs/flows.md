@@ -124,6 +124,7 @@ sequenceDiagram
     Sales->>Sales: reason given, at most 255 chars, else refuse
     Sales->>DB: load sale with items
     Sales->>Sales: refuse if already VOIDED or has returns
+    Sales->>DB: is the day of the sale closed? then refuse
     loop each item, sorted by product id
         Sales->>DB: product stock plus qty, version plus 1
         Sales->>DB: insert VOID_RESTORE movement, reference VOID #id, note = reason
@@ -136,6 +137,10 @@ sequenceDiagram
 The code also refuses a void if a product on the sale no longer exists, but this is only a defensive check:
 `sale_items.product_id` is a foreign key and products with sales cannot be deleted. Two admins voiding
 the same sale at once: the sale's `version` lets only one succeed.
+
+A sale from a day that is already closed cannot be voided, because a void takes the sale out of the profit report of
+its own day. The admin uses *Return items*, which counts on the day of the return. Returns have a time limit
+(`app.return-window-days`, default 14); after it, such a sale can be neither voided nor returned.
 
 ## Return items (UC20)
 
@@ -167,6 +172,33 @@ sequenceDiagram
 A return counts on the day of the return, not the sale. Damaged items are refunded without restoring stock
 or writing a movement. Two concurrent returns, or a return and a void, cannot both succeed because of
 `sales.version`.
+
+## Self-check: do the numbers add up?
+
+`SelfCheckJob.run`, every night at 03:15 (shop time zone) and each time the app starts.
+
+```mermaid
+flowchart TD
+    start["03:15, or the app starts"] --> stock["Stock of each product =<br/>sum of its movements?"]
+    stock --> total["Total of each sale =<br/>its lines minus the discount?"]
+    total --> equal{"All equal?"}
+    equal -- yes --> quiet["No message"]
+    equal -- no --> warn["Red message on the dashboard,<br/>SELF_CHECK_FAILED row in the audit log"]
+    stock -. database error .-> broken["Dashboard: the self-check<br/>could not be finished"]
+```
+
+The app always changes both sides in one transaction. So a difference means a bug, or that somebody changed the
+database by hand. The check only reports and never changes a number, because it cannot know which side is right. The
+dashboard shows the last result until the next run.
+
+**What to do with a difference:**
+
+1. Do not adjust the stock yet. An adjustment changes the stock **and** adds a movement, so the difference stays.
+2. Open the product or the sale from the message, and look at the audit log for the time around the first
+   `SELF_CHECK_FAILED` row. The difference started after the last run without such a row.
+3. For a product, count the real items. For a sale, compare it with the paper receipt.
+4. Keep a fresh backup, then let somebody who knows the database correct the wrong side by hand, and restart the
+   app to run the check again.
 
 ## Adjust stock (UC13)
 
@@ -277,7 +309,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> COMPLETED: checkout commits
-    COMPLETED --> VOIDED: admin voids - stock restored
+    COMPLETED --> VOIDED: admin voids, day not closed - stock restored
     VOIDED --> [*]
     note right of COMPLETED
         Partial or full returns do not

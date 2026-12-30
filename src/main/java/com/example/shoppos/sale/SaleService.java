@@ -182,6 +182,10 @@ public class SaleService {
             throw new BusinessRuleException(
                     "This sale has returned items, so it cannot be voided. Return the remaining items instead.");
         }
+        // A void removes the sale from the reports of its own day; a return counts on the day of the return.
+        if (isDayClosed(sale)) {
+            throw new BusinessRuleException("The day of this sale is already closed. Use Return items instead.");
+        }
         List<Long> productIds = sale.getItems().stream()
                 .map(SaleItem::getProductId)
                 .distinct()
@@ -215,6 +219,12 @@ public class SaleService {
                         + " items=" + saved.getItems().size()
                         + " reason=" + trimmedReason);
         return saved;
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public boolean isDayClosed(Sale sale) {
+        return sales.countClosings(sale.getCreatedAt().toLocalDate()) > 0;
     }
 
     @Transactional(readOnly = true)
