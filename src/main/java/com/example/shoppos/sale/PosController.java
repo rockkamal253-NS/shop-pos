@@ -74,6 +74,7 @@ public class PosController {
                        HttpServletResponse response) {
         return withCartLock(session, () -> {
             String term = q == null ? "" : q.trim();
+            String unmatched = null;
             if (!term.isEmpty()) {
                 Optional<Product> exact = carts.findByBarcodeOrSku(term);
                 if (exact.isPresent()) {
@@ -84,12 +85,14 @@ public class PosController {
                         Toasts.send(response, e.getMessage(), "error");
                     }
                 } else {
-                    Toasts.send(response, "No exact match for \"" + term + "\" — use the search below.", "info");
+                    Toasts.send(response, "No exact match for \"" + term + "\" — use the search below.", "error");
+                    unmatched = term;
                 }
             }
             fillModel(model, session);
-            // Keep the full product grid visible after a scan; the toast confirms the add.
-            model.addAttribute("results", carts.searchResults(null));
+            // After a match the full product grid stays visible; without one the text is a normal search.
+            model.addAttribute("results", carts.searchResults(unmatched));
+            model.addAttribute("q", unmatched);
             return "pos/fragments :: scan";
         });
     }
@@ -121,6 +124,24 @@ public class PosController {
             }
             fillModel(model, session);
             return "pos/fragments :: cartInner";
+        });
+    }
+
+    @PostMapping("/cart/increase/{id}")
+    public String increaseQty(@PathVariable Long id, HttpSession session, Model model, HttpServletResponse response) {
+        return changeQty(id, 1, session, model, response);
+    }
+
+    @PostMapping("/cart/decrease/{id}")
+    public String decreaseQty(@PathVariable Long id, HttpSession session, Model model, HttpServletResponse response) {
+        return changeQty(id, -1, session, model, response);
+    }
+
+    /** Counts from the cart, not from the page, so quick taps on an old page all count. */
+    private String changeQty(Long id, int change, HttpSession session, Model model, HttpServletResponse response) {
+        return withCartLock(session, () -> {
+            int inCart = carts.getCart(session).getItems().getOrDefault(id, 0);
+            return setQty(id, inCart + change, session, model, response);
         });
     }
 

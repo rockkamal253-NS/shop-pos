@@ -118,7 +118,7 @@ flowchart TB
 | Pages | 25 Thymeleaf templates under `src/main/resources/templates/` |
 | Interactivity | htmx 2.0.4, vendored in `static/vendor/` (no CDN) |
 | Styling | Tailwind CSS 3.4, prebuilt into `static/css/app.css` by `scripts/build-css.sh` (standalone CLI, no Node) |
-| JavaScript | About 210 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, scan box, receipt printing, stock form toggle |
+| JavaScript | About 430 lines of plain JS in `static/js/`: CSRF header for htmx, toasts, confirm dialog, register (queue, fields, scan box), receipt printing, stock form toggle |
 | Static files | Browsers keep them for a year. `StaticLinkFilter` writes the content hash into the links: `/css/app.css` becomes `/css/app-<hash>.css` |
 | Font | Inter, self-hosted |
 
@@ -147,8 +147,14 @@ sequenceDiagram
     S-->>C: message such as Added Milk 1L, or a rule error
     C->>T: render pos/fragments :: cartInner
     T-->>B: HTML fragment + HX-Trigger toast header
-    B->>B: swap the cart panel, show the toast
+    B->>B: show the new parts of the cart panel and the toast
 ```
+
+- **Queue:** `pos.js` sends everything that changes the cart one request at a time, in the order the cashier did it.
+  Plus and minus send "one more" or "one less", never a fixed quantity. A request without an answer for 15 seconds
+  is given up with an error toast.
+- **Parts:** the answer is always the whole cart panel, but `pos.js` replaces only its `data-cart-part` pieces, and
+  never the one with a field that is in use. Text outside such a piece is not updated, so new content belongs inside one.
 
 - The session mutex (`HttpSessionMutexListener` + `PosController.withCartLock`) serialises requests from
   one browser session, so two fast clicks cannot corrupt the cart. Stock safety between different tills is

@@ -545,7 +545,7 @@ class OneSalePerCheckoutTest {
     }
 
     @Test
-    void getPos_rendersHiddenCheckoutKeyAndButtonIncludesIt() throws Exception {
+    void getPos_rendersHiddenCheckoutKeyAndTotalForTheButton() throws Exception {
         User cashier = createUser("once_page", Role.CASHIER);
         MockHttpSession session = new MockHttpSession();
 
@@ -560,6 +560,6 @@ class OneSalePerCheckoutTest {
         assertThat(body).contains("id=\"checkoutKey\"");
         assertThat(body).contains("name=\"checkoutKey\"");
         assertThat(body).contains("value=\"" + key + "\"");
-        assertThat(body).contains("hx-include=\"#checkoutKey, #expectedTotal\"");
+        assertThat(body).contains("id=\"expectedTotal\"").contains("data-checkout=\"/pos/checkout\"");
     }
 }
