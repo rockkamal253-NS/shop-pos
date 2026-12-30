@@ -22,7 +22,7 @@
         <div class="grid gap-5 md:grid-cols-2">
             <div class="md:col-span-2">
                 <label class="label" th:for="name">Product name</label>
-                <input class="input" type="text" th:field="*{name}"
+                <input class="input" type="text" dir="auto" th:field="*{name}"
                        th:classappend="${#fields.hasErrors('name')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'"
                        placeholder="e.g. Basmati Rice 1kg">
                 <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
@@ -49,7 +49,7 @@
                 <select class="input" th:field="*{categoryId}"
                         th:classappend="${#fields.hasErrors('categoryId')} ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/25'">
                     <option value="">Select a category&hellip;</option>
-                    <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
+                    <option dir="auto" th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
                 </select>
                 <span class="field-error" th:if="${#fields.hasErrors('categoryId')}" th:errors="*{categoryId}"></span>
                 <p class="mt-1 text-xs text-slate-500" th:if="${#lists.isEmpty(categories)}">

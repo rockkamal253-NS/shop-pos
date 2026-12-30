@@ -98,7 +98,7 @@
                     <svg th:replace="~{fragments/icons :: user('h-5 w-5')}"></svg>
                 </span>
                 <span class="min-w-0 leading-tight">
-                    <span class="block truncate font-medium text-slate-800" th:text="${currentUserName}">User</span>
+                    <span class="block truncate font-medium text-slate-800"><bdi th:text="${currentUserName}">User</bdi></span>
                     <span class="block text-xs text-slate-500"
                           th:text="${currentUserRole == 'ADMIN'} ? 'Administrator' : 'Cashier'">Role</span>
                 </span>

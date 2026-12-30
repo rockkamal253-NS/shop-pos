@@ -137,7 +137,7 @@
                         </thead>
                         <tbody>
                         <tr class="row-hover" th:each="row : ${report.products}">
-                            <td class="td font-medium text-slate-800" th:text="${row.productName}">Product</td>
+                            <td class="td font-medium text-slate-800"><bdi th:text="${row.productName}">Product</bdi></td>
                             <td class="td num tabular-nums" th:text="${row.quantitySold}">0</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(row.sales)}">0.00</td>
                             <td class="td num tabular-nums">

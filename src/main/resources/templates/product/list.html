@@ -10,7 +10,7 @@
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                 <svg th:replace="~{fragments/icons :: search('h-4 w-4')}"></svg>
             </span>
-            <input type="search" name="q" aria-label="Search products" th:value="${q}"
+            <input type="search" name="q" dir="auto" aria-label="Search products" th:value="${q}"
                    class="input pl-9" placeholder="Search name, SKU or barcode&hellip;">
         </form>
         <a th:if="${isAdmin}" th:href="@{/products/new}" class="btn btn-primary">
@@ -36,11 +36,11 @@
             <tbody>
             <tr class="row-hover" th:each="p : ${page.content}">
                 <td class="td">
-                    <span class="block font-medium text-slate-800" th:text="${p.name}">Name</span>
+                    <span class="block font-medium text-slate-800"><bdi th:text="${p.name}">Name</bdi></span>
                     <span class="block text-xs text-slate-400" th:text="${p.sku}">SKU</span>
                 </td>
                 <td class="td text-xs text-slate-500" th:text="${p.barcode}">0000000000</td>
-                <td class="td text-slate-500" th:text="${p.category.name}">Category</td>
+                <td class="td text-slate-500"><bdi th:text="${p.category.name}">Category</bdi></td>
                 <td th:if="${isAdmin}" class="td num" th:text="${@fmt.money(p.costPrice)}">0.00</td>
                 <td class="td num font-medium" th:text="${@fmt.money(p.sellPrice)}">0.00</td>
                 <td class="td num">
@@ -65,7 +65,8 @@
                             <svg th:replace="~{fragments/icons :: pencil('h-4 w-4')}"></svg>
                         </a>
                         <form th:action="@{/products/{id}/delete(id=${p.id})}" method="post"
-                              th:data-confirm="${'Delete product ' + p.name + '? This cannot be undone.'}"
+                              th:with="name=${@fmt.isolate(p.name)}"
+                              th:data-confirm="${'Delete product ' + name + '? This cannot be undone.'}"
                               data-confirm-title="Delete product">
                             <button type="submit" class="btn btn-ghost btn-sm text-danger-600 hover:bg-danger-50" title="Delete">
                                 <svg th:replace="~{fragments/icons :: trash('h-4 w-4')}"></svg>

@@ -1,5 +1,6 @@
 package com.example.shoppos.product;
 
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.DuplicateValueException;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
@@ -44,7 +45,7 @@ public class CategoryController {
         }
         try {
             Category saved = categories.create(form);
-            ra.addFlashAttribute("toastSuccess", "Category \"" + saved.getName() + "\" created.");
+            ra.addFlashAttribute("toastSuccess", "Category \"" + FormatService.isolate(saved.getName()) + "\" created.");
             return "redirect:/categories";
         } catch (DuplicateValueException e) {
             binding.rejectValue(e.getField(), "duplicate", e.getMessage());
@@ -72,7 +73,7 @@ public class CategoryController {
         }
         try {
             Category saved = categories.update(id, form);
-            ra.addFlashAttribute("toastSuccess", "Category \"" + saved.getName() + "\" updated.");
+            ra.addFlashAttribute("toastSuccess", "Category \"" + FormatService.isolate(saved.getName()) + "\" updated.");
             return "redirect:/categories";
         } catch (DuplicateValueException e) {
             binding.rejectValue(e.getField(), "duplicate", e.getMessage());

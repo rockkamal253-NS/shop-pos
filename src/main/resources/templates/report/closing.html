@@ -168,10 +168,7 @@
             <div class="card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
                 <div class="flex items-center gap-2">
                     <span class="badge badge-success">Closed</span>
-                    <span class="text-sm text-slate-700"
-                          th:text="'Closed by ' + ${c.closedBy.displayName} + ' on ' + ${@fmt.dateTime(c.closedAt)}">
-                        Closed by Admin
-                    </span>
+                    <span class="text-sm text-slate-700">Closed by <bdi th:text="${c.closedBy.displayName}">Admin</bdi> on [[${@fmt.dateTime(c.closedAt)}]]</span>
                 </div>
             </div>
 
@@ -250,7 +247,7 @@
                         </thead>
                         <tbody>
                         <tr class="row-hover" th:each="row : ${summary.cashiers}">
-                            <td class="td font-medium text-slate-800" th:text="${row.displayName}">Cashier</td>
+                            <td class="td font-medium text-slate-800"><bdi th:text="${row.displayName}">Cashier</bdi></td>
                             <td class="td num tabular-nums" th:text="${row.saleCount}">0</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(row.cashTotal)}">0.00</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(row.cardTotal)}">0.00</td>
@@ -292,9 +289,9 @@
                             <td class="td text-slate-600" th:text="${@fmt.dateTime(v.createdAt)}">Date</td>
                             <td class="td" th:text="${v.paymentMethod.name() == 'CASH'} ? 'Cash' : 'Card'">Cash</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(v.total)}">0.00</td>
-                            <td class="td" th:text="${v.cashier.displayName}">Cashier</td>
-                            <td class="td" th:text="${v.voidedBy != null} ? ${v.voidedBy.displayName} : '—'">Admin</td>
-                            <td class="td" th:text="${v.voidReason != null and !#strings.isEmpty(v.voidReason)} ? ${v.voidReason} : '—'">—</td>
+                            <td class="td"><bdi th:text="${v.cashier.displayName}">Cashier</bdi></td>
+                            <td class="td"><bdi th:text="${v.voidedBy != null} ? ${v.voidedBy.displayName} : '—'">Admin</bdi></td>
+                            <td class="td"><bdi th:text="${v.voidReason != null and !#strings.isEmpty(v.voidReason)} ? ${v.voidReason} : '—'">—</bdi></td>
                         </tr>
                         </tbody>
                     </table>
@@ -332,8 +329,8 @@
                             <td class="td text-slate-600" th:text="${@fmt.dateTime(r.createdAt)}">Date</td>
                             <td class="td" th:text="${r.sale.paymentMethod.name() == 'CASH'} ? 'Cash' : 'Card'">Cash</td>
                             <td class="td num tabular-nums" th:text="${@fmt.money(r.refundAmount)}">0.00</td>
-                            <td class="td" th:text="${r.returnedBy != null} ? ${r.returnedBy.displayName} : '—'">Admin</td>
-                            <td class="td" th:text="${r.reason}">—</td>
+                            <td class="td"><bdi th:text="${r.returnedBy != null} ? ${r.returnedBy.displayName} : '—'">Admin</bdi></td>
+                            <td class="td"><bdi th:text="${r.reason}">—</bdi></td>
                         </tr>
                         </tbody>
                     </table>

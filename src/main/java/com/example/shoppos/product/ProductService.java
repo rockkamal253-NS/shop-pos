@@ -2,6 +2,7 @@ package com.example.shoppos.product;
 
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.DuplicateValueException;
 import com.example.shoppos.common.web.NotFoundException;
@@ -133,11 +134,11 @@ public class ProductService {
         Product product = get(id);
         if (saleItems.existsByProductId(id)) {
             throw new BusinessRuleException(
-                    "\"" + product.getName() + "\" has recorded sales. Deactivate it instead of deleting.");
+                    "\"" + FormatService.isolate(product.getName()) + "\" has recorded sales. Deactivate it instead of deleting.");
         }
         if (movements.existsByProductId(id)) {
             throw new BusinessRuleException(
-                    "\"" + product.getName() + "\" has stock movement history. Deactivate it instead of deleting.");
+                    "\"" + FormatService.isolate(product.getName()) + "\" has stock movement history. Deactivate it instead of deleting.");
         }
         products.delete(product);
         products.flush(); // force FK check inside this method so we can give a friendly error

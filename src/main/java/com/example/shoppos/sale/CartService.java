@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.product.Product;
 import com.example.shoppos.product.ProductRepository;
@@ -86,10 +87,10 @@ public class CartService {
         Product product = products.findById(productId)
                 .orElseThrow(() -> new BusinessRuleException("Product not found."));
         if (!product.isActive()) {
-            throw new BusinessRuleException("\"" + product.getName() + "\" is inactive.");
+            throw new BusinessRuleException("\"" + FormatService.isolate(product.getName()) + "\" is inactive.");
         }
         if (product.isOutOfStock()) {
-            throw new BusinessRuleException("\"" + product.getName() + "\" is out of stock.");
+            throw new BusinessRuleException("\"" + FormatService.isolate(product.getName()) + "\" is out of stock.");
         }
         Cart cart = getCart(session);
         int current = cart.getItems().getOrDefault(productId, 0);
@@ -97,7 +98,7 @@ public class CartService {
             return "Only " + product.getStockQuantity() + " in stock — cart quantity not increased.";
         }
         cart.getItems().put(productId, current + 1);
-        return "Added " + product.getName();
+        return "Added " + FormatService.isolate(product.getName());
     }
 
     /** Sets an absolute quantity (0 removes). Caps at available stock. Returns a message or null. */
@@ -114,7 +115,7 @@ public class CartService {
         Product product = products.findById(productId).orElse(null);
         if (product != null && product.getStockQuantity() <= 0) {
             cart.getItems().remove(productId);
-            return "\"" + product.getName() + "\" is out of stock and was removed.";
+            return "\"" + FormatService.isolate(product.getName()) + "\" is out of stock and was removed.";
         }
         int cap = product == null ? requestedQty : Math.min(requestedQty, product.getStockQuantity());
         if (product != null && requestedQty > product.getStockQuantity()) {

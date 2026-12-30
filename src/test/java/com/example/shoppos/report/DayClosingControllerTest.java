@@ -164,7 +164,7 @@ class DayClosingControllerTest {
                         .param("date", "2026-05-15")
                         .with(user(adminPrincipal())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Closed by Controller Admin")))
+                .andExpect(content().string(containsString("Closed by <bdi>Controller Admin</bdi>")))
                 .andExpect(content().string(not(containsString("name=\"countedCash\""))));
     }
 

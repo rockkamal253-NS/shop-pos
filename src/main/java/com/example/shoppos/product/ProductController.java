@@ -1,5 +1,6 @@
 package com.example.shoppos.product;
 
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.DuplicateValueException;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.UserPrincipal;
@@ -62,7 +63,7 @@ public class ProductController {
         }
         try {
             Product saved = products.create(form, currentUser.getCurrent(principal));
-            ra.addFlashAttribute("toastSuccess", "Product \"" + saved.getName() + "\" created.");
+            ra.addFlashAttribute("toastSuccess", "Product \"" + FormatService.isolate(saved.getName()) + "\" created.");
             return "redirect:/products";
         } catch (DuplicateValueException e) {
             binding.rejectValue(e.getField(), "duplicate", e.getMessage());
@@ -108,7 +109,7 @@ public class ProductController {
         }
         try {
             Product saved = products.update(id, form);
-            ra.addFlashAttribute("toastSuccess", "Product \"" + saved.getName() + "\" updated.");
+            ra.addFlashAttribute("toastSuccess", "Product \"" + FormatService.isolate(saved.getName()) + "\" updated.");
             return "redirect:/products";
         } catch (DuplicateValueException e) {
             binding.rejectValue(e.getField(), "duplicate", e.getMessage());
@@ -123,7 +124,7 @@ public class ProductController {
     public String delete(@PathVariable Long id, RedirectAttributes ra) {
         Product product = products.get(id);
         products.delete(id);
-        ra.addFlashAttribute("toastSuccess", "Product \"" + product.getName() + "\" deleted.");
+        ra.addFlashAttribute("toastSuccess", "Product \"" + FormatService.isolate(product.getName()) + "\" deleted.");
         return "redirect:/products";
     }
 

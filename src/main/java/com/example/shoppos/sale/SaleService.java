@@ -2,6 +2,7 @@ package com.example.shoppos.sale;
 
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
+import com.example.shoppos.common.format.FormatService;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.inventory.InventoryService;
@@ -98,11 +99,11 @@ public class SaleService {
                 throw new BusinessRuleException("A product in the cart no longer exists.");
             }
             if (!product.isActive()) {
-                throw new BusinessRuleException("\"" + product.getName() + "\" is inactive and cannot be sold.");
+                throw new BusinessRuleException("\"" + FormatService.isolate(product.getName()) + "\" is inactive and cannot be sold.");
             }
             int qty = cart.getItems().get(productId);
             if (product.getStockQuantity() < qty) {
-                shortages.add(product.getName() + " (available " + product.getStockQuantity()
+                shortages.add(FormatService.isolate(product.getName()) + " (available " + product.getStockQuantity()
                         + ", requested " + qty + ")");
             }
             subtotal = subtotal.add(SalePricing.lineTotal(product.getSellPrice(), qty));
@@ -196,7 +197,7 @@ public class SaleService {
             Product product = productMap.get(item.getProductId());
             if (product == null) {
                 throw new BusinessRuleException(
-                        "Product \"" + item.getProductName() + "\" no longer exists — stock cannot be restored.");
+                        "Product \"" + FormatService.isolate(item.getProductName()) + "\" no longer exists — stock cannot be restored.");
             }
             product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
             products.saveAndFlush(product);

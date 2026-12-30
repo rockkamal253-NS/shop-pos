@@ -11,9 +11,8 @@
                 <svg th:replace="~{fragments/icons :: arrow-left('h-4 w-4')}"></svg>
             </a>
             <div>
-                <h2 class="font-medium text-slate-800" th:text="${product.name}">Product</h2>
-                <p class="text-xs text-slate-400"
-                   th:text="${product.sku} + ' &middot; ' + ${product.barcode} + ' &middot; ' + ${product.category.name}">SKU</p>
+                <h2 class="font-medium text-slate-800"><bdi th:text="${product.name}">Product</bdi></h2>
+                <p class="text-xs text-slate-400">[[${product.sku}]] &middot; [[${product.barcode}]] &middot; <bdi th:text="${product.category.name}">Category</bdi></p>
             </div>
             <span th:if="${product.isOutOfStock()}" class="badge badge-danger">Out of stock</span>
             <span th:if="${product.isLowStock()}" class="badge badge-warning">Low stock</span>
@@ -61,8 +60,8 @@
                     th:text="${m.quantityDelta >= 0 ? '+' : ''} + ${m.quantityDelta}">+0</td>
                 <td class="td num tabular-nums" th:text="${m.stockAfter}">0</td>
                 <td class="td text-xs text-slate-400" th:text="${m.reference}">REF</td>
-                <td class="td text-slate-500" th:text="${m.user.displayName}">User</td>
-                <td class="td text-slate-500" th:text="${m.note}">note</td>
+                <td class="td text-slate-500"><bdi th:text="${m.user.displayName}">User</bdi></td>
+                <td class="td text-slate-500"><bdi th:text="${m.note}">note</bdi></td>
             </tr>
             </tbody>
         </table>

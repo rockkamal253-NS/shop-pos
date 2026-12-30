@@ -67,7 +67,7 @@
                     th:with="returned=${sale.returnedQuantity(item)}, left=${sale.remainingQuantity(item)}">
                     <td class="td">
                         <input type="hidden" th:field="*{lines[__${stat.index}__].saleItemId}">
-                        <span class="block font-medium text-slate-800" th:text="${item.productName}">Product</span>
+                        <span class="block font-medium text-slate-800"><bdi th:text="${item.productName}">Product</bdi></span>
                         <span class="block text-xs text-slate-400" th:text="'SKU: ' + ${item.productSku}">SKU</span>
                     </td>
                     <td class="td num tabular-nums" th:text="${@fmt.money(item.unitPrice)}">0.00</td>
@@ -101,7 +101,7 @@
 
         <div class="border-t border-slate-200 p-5">
             <label class="label" for="reason">Reason</label>
-            <input id="reason" type="text" maxlength="255" required class="input h-10 w-full"
+            <input id="reason" type="text" dir="auto" maxlength="255" required class="input h-10 w-full"
                    th:field="*{reason}"
                    placeholder="Why are these items being returned?">
             <div class="mt-4 flex items-center justify-end gap-2">

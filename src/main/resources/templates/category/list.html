@@ -24,7 +24,7 @@
             </thead>
             <tbody>
             <tr class="row-hover" th:each="c : ${categories}">
-                <td class="td font-medium text-slate-800" th:text="${c.name}">Beverages</td>
+                <td class="td font-medium text-slate-800"><bdi th:text="${c.name}">Beverages</bdi></td>
                 <td class="td num tabular-nums" th:text="${c.productCount}">0</td>
                 <td class="td">
                     <div class="flex items-center gap-1">
@@ -32,7 +32,8 @@
                             <svg th:replace="~{fragments/icons :: pencil('h-4 w-4')}"></svg>
                         </a>
                         <form th:action="@{/categories/{id}/delete(id=${c.id})}" method="post"
-                              th:data-confirm="${'Delete category ' + c.name + '?'}"
+                              th:with="name=${@fmt.isolate(c.name)}"
+                              th:data-confirm="${'Delete category ' + name + '?'}"
                               data-confirm-title="Delete category">
                             <button type="submit" class="btn btn-ghost btn-sm text-danger-600 hover:bg-danger-50" title="Delete">
                                 <svg th:replace="~{fragments/icons :: trash('h-4 w-4')}"></svg>
