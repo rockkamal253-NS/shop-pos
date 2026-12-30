@@ -56,6 +56,9 @@ class ProfitReportServiceTest {
     }
 
     @Autowired
+    private Clock clock;
+
+    @Autowired
     private ProfitReportService profitReportService;
 
     @Autowired
@@ -122,7 +125,7 @@ class ProfitReportServiceTest {
 
         completeSale(p1, 2, p2, 1, DiscountType.NONE, BigDecimal.ZERO);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         ProfitReportService.ProfitReport report = profitReportService.report(today, today);
 
         assertFalse(report.dateRangeInvalid());
@@ -141,7 +144,7 @@ class ProfitReportServiceTest {
 
         completeSale(p1, 2, p2, 1, DiscountType.PERCENT, new BigDecimal("10"));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         ProfitReportService.ProfitReport report = profitReportService.report(today, today);
 
         assertEquals(new BigDecimal("22.50"), report.revenue());
@@ -164,7 +167,7 @@ class ProfitReportServiceTest {
         Sale voided = completeSale(p1, 2, null, 0, DiscountType.NONE, BigDecimal.ZERO);
         saleService.voidSale(voided.getId(), admin, "Wrong item");
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         ProfitReportService.ProfitReport report = profitReportService.report(today, today);
 
         assertEquals(1L, report.saleCount());
@@ -207,7 +210,7 @@ class ProfitReportServiceTest {
         jdbcTemplate.update("UPDATE sale_items SET unit_cost = NULL WHERE sale_id = ?", sale.getId());
         entityManager.clear();
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         ProfitReportService.ProfitReport report = profitReportService.report(today, today);
 
         assertEquals(new BigDecimal("20.00"), report.revenue());

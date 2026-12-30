@@ -1,4 +1,4 @@
-package com.example.shoppos.report;
+package com.example.shoppos.day;
 
 import com.example.shoppos.user.User;
 import jakarta.persistence.Column;

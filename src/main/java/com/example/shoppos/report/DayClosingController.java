@@ -1,5 +1,6 @@
 package com.example.shoppos.report;
 
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.common.web.BusinessRuleException;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.User;
@@ -25,8 +26,11 @@ public class DayClosingController {
 
     private final DayClosingService dayClosingService;
     private final CurrentUserService currentUserService;
+    private final BusinessDays days;
 
-    public DayClosingController(DayClosingService dayClosingService, CurrentUserService currentUserService) {
+    public DayClosingController(DayClosingService dayClosingService, CurrentUserService currentUserService,
+                                BusinessDays days) {
+        this.days = days;
         this.dayClosingService = dayClosingService;
         this.currentUserService = currentUserService;
     }
@@ -34,7 +38,7 @@ public class DayClosingController {
     @GetMapping
     public String show(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                        Model model) {
-        model.addAttribute("summary", dayClosingService.day(date));
+        fillModel(model, date);
         if (!model.containsAttribute("form")) {
             model.addAttribute("form", new DayClosingForm());
         }
@@ -49,7 +53,7 @@ public class DayClosingController {
                         RedirectAttributes ra,
                         Model model) {
         if (bindingResult.hasErrors()) {
-            model.addAttribute("summary", dayClosingService.day(date));
+            fillModel(model, date);
             return "report/closing";
         }
         try {
@@ -60,5 +64,11 @@ public class DayClosingController {
             ra.addFlashAttribute("toastError", e.getMessage());
         }
         return "redirect:/admin/reports/closing?date=" + date;
+    }
+
+    private void fillModel(Model model, LocalDate date) {
+        DayClosingService.DaySummary summary = dayClosingService.day(date);
+        model.addAttribute("summary", summary);
+        model.addAttribute("isToday", summary.date().equals(days.today()));
     }
 }

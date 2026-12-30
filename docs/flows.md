@@ -30,6 +30,7 @@ sequenceDiagram
 
     rect rgba(120, 120, 120, 0.08)
     note over Sales,DB: one transaction
+    Sales->>DB: share the day lock, refuse if today is closed
     Sales->>DB: load cart products in sorted id order
     Sales->>Sales: every product exists and is active
     Sales->>Sales: stock covers every quantity, else list all shortages
@@ -125,6 +126,7 @@ sequenceDiagram
     Admin->>Ctl: confirm dialog, POST /sales/id/void with reason
     Ctl->>Sales: voidSale(id, admin, reason) - @PreAuthorize ADMIN
     Sales->>Sales: reason given, at most 255 chars, else refuse
+    Sales->>DB: share the day lock, refuse if today is closed
     Sales->>DB: load sale with items
     Sales->>Sales: refuse if already VOIDED or has returns
     Sales->>DB: is the day of the sale closed? then refuse
@@ -159,6 +161,7 @@ sequenceDiagram
 
     Admin->>Ctl: confirm dialog, POST /sales/id/return with version, reason, lines
     Ctl->>Ret: returnItems(id, form, admin) - @PreAuthorize ADMIN
+    Ret->>DB: share the day lock, refuse if today is closed
     Ret->>DB: load sale with OPTIMISTIC_FORCE_INCREMENT lock
     Ret->>Ret: check version, not voided, within return window, reason, quantities and no duplicate lines
     Ret->>Ret: compute cumulative refund so total never exceeds sale.total
@@ -175,6 +178,20 @@ sequenceDiagram
 A return counts on the day of the return, not the sale. Damaged items are refunded without restoring stock
 or writing a movement. Two concurrent returns, or a return and a void, cannot both succeed because of
 `sales.version`.
+
+## Closed days: nothing changes
+
+A closing is a saved report, so nothing may change its day afterwards. `BusinessDays` holds the rule, and sales, voids,
+returns and closing all use it.
+
+- A sale, a void and a return count on the day they are made. When **today** is closed, all three are refused until
+  midnight; the cart is kept. The closing page warns about this before today is closed.
+- When only the **day of the sale** is closed, a void is refused and *Return items* is used instead.
+- **At the same moment:** each change shares one row (`day_lock`) and a closing takes it alone. The closing waits for
+  changes that are being saved and then counts them. A change that comes later waits, sees the closing and is refused.
+  Registers do not wait for each other (on H2 they do, because it has no shared row lock).
+- The lock is taken before any other lock, so there is no circle of waiting.
+- `ClosedDayTest` tests all of this on H2 and on PostgreSQL.
 
 ## Self-check: do the numbers add up?
 

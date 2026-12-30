@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.common.web.NotFoundException;
 import com.example.shoppos.user.CurrentUserService;
 import com.example.shoppos.user.Role;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,7 +44,7 @@ class SaleControllerTest {
 
     @BeforeEach
     void setUp() {
-        SaleController controller = new SaleController(saleService, userAdminService, currentUserService);
+        SaleController controller = new SaleController(saleService, userAdminService, currentUserService, mock(BusinessDays.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();

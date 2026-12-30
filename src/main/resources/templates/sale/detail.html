@@ -32,11 +32,11 @@
                 <svg th:replace="~{fragments/icons :: printer('h-4 w-4')}"></svg>
                 Receipt
             </a>
-            <a th:if="${!sale.isVoided() and !sale.isFullyReturned()}"
+            <a th:if="${!sale.isVoided() and !sale.isFullyReturned() and !todayClosed}"
                th:href="@{/sales/{id}/return(id=${sale.id})}" class="btn btn-secondary">
                 Return items
             </a>
-            <form th:unless="${sale.isVoided() or sale.hasReturns() or dayClosed}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
+            <form th:unless="${sale.isVoided() or sale.hasReturns() or dayClosed or todayClosed}" th:action="@{/sales/{id}/void(id=${sale.id})}" method="post"
                   class="flex items-center gap-2"
                   th:data-confirm="${'Void sale #' + sale.id + '? Stock will be restored for all items.'}"
                   data-confirm-title="Void sale">
@@ -50,7 +50,10 @@
         </div>
     </div>
 
-    <p th:if="${dayClosed and !sale.isVoided() and !sale.hasReturns()}" class="mb-4 text-xs text-slate-500">
+    <p th:if="${todayClosed and !sale.isVoided() and !sale.isFullyReturned()}" class="mb-4 text-xs text-slate-500">
+        Today is already closed. This sale cannot be voided or returned until midnight.
+    </p>
+    <p th:if="${dayClosed and !todayClosed and !sale.isVoided() and !sale.hasReturns()}" class="mb-4 text-xs text-slate-500">
         The day of this sale is closed, so it cannot be voided. Use Return items instead.
     </p>
 

@@ -51,7 +51,7 @@ class AdminLockTest {
 
     /** Used at the register, at sign-in or by every page, so they cannot be admin only. */
     private static final Set<String> OPEN_SERVICES = Set.of("AccountService", "AppUserDetailsService", "AuditService",
-            "CartService", "CurrentUserService", "FormatService", "LoginAttemptService", "UserSessionService");
+            "BusinessDays", "CartService", "CurrentUserService", "FormatService", "LoginAttemptService", "UserSessionService");
     private static final Set<String> OPEN_METHODS = Set.of("InventoryService.record", "SaleService.completeSale",
             "SaleService.findCompleted", "SaleService.get");
 

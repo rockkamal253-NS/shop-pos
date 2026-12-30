@@ -21,7 +21,7 @@ flowchart LR
         boot --- mem
     end
 
-    db[("PostgreSQL<br/>schema by Flyway V1-V9")]
+    db[("PostgreSQL<br/>schema by Flyway V1-V10")]
     backup["Nightly pg_dump, encrypted<br/>copied to a second place"]
 
     till -- "HTTPS" --> proxy
@@ -69,6 +69,7 @@ flowchart TB
         usr["UserAdminService, AccountService<br/>LoginAttemptService, UserSessionService"]
         pricing["SalePricing<br/>pure money math"]
         audit["AuditService<br/>audit_log rows"]
+        days["BusinessDays<br/>closed days"]
         check["SelfCheckJob<br/>nightly, compares saved numbers"]
     end
 
@@ -87,6 +88,8 @@ flowchart TB
     sale --> pricing
     sale --> inv
     prod --> inv
+    sale --> days
+    rep --> days
     sale --> audit
     prod --> audit
     inv --> audit
@@ -108,7 +111,8 @@ flowchart TB
 | `sample` | `DevSeedRunner`: sample cashier, categories and products, only in the `dev` profile |
 | `dashboard` | Today's revenue and sale count, top 5 products this week, low-stock list, `BackupStatusService` (warning when the last good backup is too old) |
 | `selfcheck` | `SelfCheckJob`: nightly 03:15 and at the start, compares stock with movements and sale totals with their lines; the dashboard shows the result |
-| `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController`, `DayClosing` — admin profit report and end-of-day closing |
+| `report` | `ProfitReportService`, `ProfitReportController`, `DayClosingService`, `DayClosingController` — admin profit report and end-of-day closing |
+| `day` | `BusinessDays` (the rule: nothing changes on a closed day), `DayClosing` / `day_closings`, `DayLock` |
 | `audit` | `AuditEntry` / `audit_log`, `AuditService` (records events), `AuditLogService` / `AuditController` / `AuditFilterForm` (read-only admin screen at `/admin/audit`), `AuditPurgeJob` (nightly 03:00 delete of login rows older than 90 days and cart rows older than 365 days) |
 
 ## Front end

@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -130,9 +129,6 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
         BigDecimal getExpectedTotal();
     }
-
-    @Query("select count(c) from DayClosing c where c.businessDate = :date")
-    long countClosings(@Param("date") LocalDate date);
 
     interface PaymentMethodSummary {
         PaymentMethod getPaymentMethod();

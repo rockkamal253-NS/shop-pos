@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.format.FormatService;
@@ -18,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,7 +43,7 @@ public class SaleReturnService {
     private final ProductRepository products;
     private final InventoryService inventory;
     private final AuditService auditService;
-    private final Clock clock;
+    private final BusinessDays days;
     private final int returnWindowDays;
 
     public SaleReturnService(SaleRepository sales,
@@ -51,7 +51,7 @@ public class SaleReturnService {
                              ProductRepository products,
                              InventoryService inventory,
                              AuditService auditService,
-                             Clock clock,
+                             BusinessDays days,
                              @Value("${app.return-window-days:14}") int returnWindowDays) {
         if (returnWindowDays < 0) {
             throw new IllegalArgumentException("app.return-window-days must be 0 or greater.");
@@ -61,7 +61,7 @@ public class SaleReturnService {
         this.products = products;
         this.inventory = inventory;
         this.auditService = auditService;
-        this.clock = clock;
+        this.days = days;
         this.returnWindowDays = returnWindowDays;
     }
 
@@ -80,17 +80,20 @@ public class SaleReturnService {
         if (sale.isFullyReturned()) {
             return "All items from this sale have already been returned.";
         }
+        if (days.isTodayClosed()) {
+            return BusinessDays.TODAY_CLOSED;
+        }
         return null;
     }
 
     public boolean isTooOld(Sale sale) {
         LocalDate saleDate = sale.getCreatedAt().toLocalDate();
-        LocalDate today = LocalDate.now(clock);
-        return today.isAfter(saleDate.plusDays(returnWindowDays));
+        return days.today().isAfter(saleDate.plusDays(returnWindowDays));
     }
 
     @Transactional
     public SaleReturn returnItems(Long saleId, SaleReturnForm form, User admin) {
+        LocalDateTime now = days.startChange();
         Sale sale = sales.findForUpdateById(saleId)
                 .orElseThrow(() -> new NotFoundException("Sale not found."));
         Hibernate.initialize(sale.getItems());
@@ -195,7 +198,6 @@ public class SaleReturnService {
         BigDecimal totalRefundSoFar = SalePricing.refundSoFar(sale.getTotal(), sale.getSubtotal(), totalGrossSoFar);
         BigDecimal thisRefund = totalRefundSoFar.subtract(previousRefunded).setScale(2, RoundingMode.HALF_UP);
 
-        LocalDateTime now = LocalDateTime.now(clock);
         SaleReturn saleReturn = new SaleReturn(sale, now, admin, trimmedReason, thisGross, thisRefund);
         for (SelectedLine line : selected) {
             BigDecimal lineTotal = SalePricing.lineTotal(line.saleItem().getUnitPrice(), line.quantity());

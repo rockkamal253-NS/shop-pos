@@ -1,5 +1,6 @@
 package com.example.shoppos.sale;
 
+import com.example.shoppos.day.BusinessDays;
 import com.example.shoppos.audit.AuditAction;
 import com.example.shoppos.audit.AuditService;
 import com.example.shoppos.common.format.FormatService;
@@ -12,7 +13,6 @@ import com.example.shoppos.product.ProductRepository;
 import com.example.shoppos.user.Role;
 import com.example.shoppos.user.User;
 import org.hibernate.Hibernate;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -45,23 +45,18 @@ public class SaleService {
     private final ProductRepository products;
     private final InventoryService inventory;
     private final AuditService auditService;
+    private final BusinessDays days;
     private final int maxCashierDiscountPercent;
 
-    @Autowired
     public SaleService(SaleRepository sales, ProductRepository products, InventoryService inventory,
-                       AuditService auditService,
+                       AuditService auditService, BusinessDays days,
                        @Value("${app.max-cashier-discount-percent:20}") int maxCashierDiscountPercent) {
         this.sales = sales;
         this.products = products;
         this.inventory = inventory;
         this.auditService = auditService;
+        this.days = days;
         this.maxCashierDiscountPercent = maxCashierDiscountPercent;
-    }
-
-    /** Convenience constructor for tests that don't need to override the limit. */
-    public SaleService(SaleRepository sales, ProductRepository products, InventoryService inventory,
-                       AuditService auditService) {
-        this(sales, products, inventory, auditService, 20);
     }
 
     /** Completes the sale without comparing the total with a page. */
@@ -84,6 +79,8 @@ public class SaleService {
                 throw new BusinessRuleException("Invalid quantity in cart.");
             }
         }
+
+        LocalDateTime now = days.startChange();
 
         // 1. Load and validate everything BEFORE writing anything.
         List<Long> sortedProductIds = cart.getItems().keySet().stream().sorted().toList();
@@ -141,6 +138,7 @@ public class SaleService {
                 totals.discountAmount(), totals.total(), cart.getPaymentMethod(),
                 cash ? cart.getCashTendered() : null, cash ? totals.changeDue() : null);
         sale.setCheckoutKey(cart.getCheckoutKey());
+        sale.setCreatedAt(now);
         for (var entry : cart.getItems().entrySet()) {
             Product product = productMap.get(entry.getKey());
             sale.addItem(new SaleItem(product, entry.getValue(),
@@ -178,6 +176,7 @@ public class SaleService {
         if (trimmedReason.length() > 255) {
             throw new BusinessRuleException("The reason can be at most 255 characters.");
         }
+        LocalDateTime now = days.startChange();
         Sale sale = sales.findWithDetailsById(saleId)
                 .orElseThrow(() -> new NotFoundException("Sale not found."));
         if (sale.isVoided()) {
@@ -215,7 +214,7 @@ public class SaleService {
                     "VOID #" + sale.getId(), admin, trimmedReason);
         }
         sale.setStatus(SaleStatus.VOIDED);
-        sale.setVoidedAt(LocalDateTime.now());
+        sale.setVoidedAt(now);
         sale.setVoidedBy(admin);
         sale.setVoidReason(trimmedReason);
         Sale saved = sales.save(sale);
@@ -230,7 +229,7 @@ public class SaleService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public boolean isDayClosed(Sale sale) {
-        return sales.countClosings(sale.getCreatedAt().toLocalDate()) > 0;
+        return days.isClosed(sale.getCreatedAt().toLocalDate());
     }
 
     @Transactional(readOnly = true)
