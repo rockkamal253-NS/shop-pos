@@ -21,7 +21,6 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.chromium.ChromiumNetworkConditions;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.logging.LogType;
-import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,7 +113,7 @@ class RegisterBrowserTest {
         scanBox().sendKeys(KETTLE, Keys.ENTER, TEAPOT, Keys.ENTER, MUG, Keys.ENTER, KETTLE, Keys.ENTER);
 
         waitFor(() -> quantities().equals(List.of("2", "1", "1")));
-        assertThat(scanBox().getDomProperty("value")).isEmpty();
+        assertThat(valueOf("#scan-input")).isEmpty();
     }
 
     @Test
@@ -137,20 +136,20 @@ class RegisterBrowserTest {
         typeSlowly(By.id("cashTendered"), "212.50");
 
         waitFor(() -> textOf("cart-finish").contains("202.50")); // the change for 10.00
-        assertThat(browser.findElement(By.id("cashTendered")).getDomProperty("value")).isEqualTo("212.50");
+        assertThat(valueOf("#cashTendered")).isEqualTo("212.50");
     }
 
     @Test
     void slowlyTypedDiscountStaysAsTyped() throws InterruptedException {
         scan(KETTLE);
         new Select(browser.findElement(By.name("discountType"))).selectByValue("PERCENT");
-        waitFor(() -> browser.findElement(By.name("discountValue")).isEnabled());
+        waitFor(() -> isEnabled("[name='discountValue']"));
         setDelay(SLOW_NETWORK);
 
         typeSlowly(By.name("discountValue"), "15");
 
         waitFor(() -> textOf("cart-total").contains("8.50"));
-        assertThat(browser.findElement(By.name("discountValue")).getDomProperty("value")).isEqualTo("15");
+        assertThat(valueOf("[name='discountValue']")).isEqualTo("15");
     }
 
     @Test
@@ -160,7 +159,7 @@ class RegisterBrowserTest {
         scanBox().sendKeys("browser tea", Keys.ENTER);
 
         waitFor(() -> messageOnScreen().contains("No exact match"));
-        waitFor(() -> scanBox().getDomProperty("value").equals("browser tea"));
+        waitFor(() -> valueOf("#scan-input").equals("browser tea"));
         assertThat(textOf("results-area")).contains("Browser Teapot").doesNotContain("Browser Mug");
 
         browser.switchTo().activeElement().sendKeys(MUG, Keys.ENTER); // the next scan replaces the text
@@ -199,7 +198,7 @@ class RegisterBrowserTest {
         long before = sales.count();
         scan(KETTLE);
         browser.findElement(By.id("cashTendered")).sendKeys("20");
-        waitFor(() -> completeButton().isEnabled());
+        waitFor(() -> isEnabled("[data-checkout]"));
         setDelay(SLOW_NETWORK);
 
         new Actions(browser).doubleClick(completeButton()).perform();
@@ -225,8 +224,7 @@ class RegisterBrowserTest {
     }
 
     private void waitFor(Supplier<Boolean> condition) {
-        new WebDriverWait(browser, Duration.ofSeconds(10))
-                .until(ExpectedConditions.refreshed(ignored -> condition.get()));
+        new WebDriverWait(browser, Duration.ofSeconds(10)).until(ignored -> condition.get());
     }
 
     /** Scans one product and waits until it is in the cart. */
@@ -262,11 +260,29 @@ class RegisterBrowserTest {
         return browser.findElement(By.cssSelector("[data-checkout]"));
     }
 
+    /*
+     * The page replaces parts of the cart all the time. Finding an element and asking for its value are two steps, and
+     * the element can be gone in between. So everything below is read in one step, inside the page.
+     */
     private String textOf(String id) {
-        return browser.findElement(By.id(id)).getText();
+        return (String) browser.executeScript("return document.getElementById(arguments[0]).innerText", id);
     }
 
-    /** The newest message, or an empty text when it is outside the window. getText() does not see this fixed box. */
+    private String valueOf(String selector) {
+        return (String) browser.executeScript("return document.querySelector(arguments[0]).value", selector);
+    }
+
+    private boolean isEnabled(String selector) {
+        return (Boolean) browser.executeScript("return !document.querySelector(arguments[0]).disabled", selector);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> quantities() {
+        return (List<String>) browser.executeScript(
+                "return [...document.querySelectorAll('[name=qty]')].map(field => field.value)");
+    }
+
+    /** The newest message, or an empty text when it is outside the window. */
     private String messageOnScreen() {
         return (String) browser.executeScript("""
                 const message = document.querySelector('#toast-container .toast:last-child');
@@ -275,9 +291,5 @@ class RegisterBrowserTest {
                 const inside = box.left >= 0 && box.top >= 0
                     && box.right <= innerWidth && box.bottom <= innerHeight;
                 return inside ? message.textContent : '';""");
-    }
-
-    private List<String> quantities() {
-        return browser.findElements(By.name("qty")).stream().map(field -> field.getDomProperty("value")).toList();
     }
 }
