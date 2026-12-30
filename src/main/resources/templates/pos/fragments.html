@@ -5,7 +5,7 @@
 
 <!-- ============ Product results grid (main swap target #results-area) ============ -->
 <th:block th:fragment="results">
-    <p class="mb-2 text-xs text-slate-400" th:if="${q != null and !q.isEmpty()}">
+    <p class="mb-2 text-xs text-slate-400" data-searched th:if="${q != null and !q.isEmpty()}">
         <span class="tabular-nums" th:text="${results.size()}">0</span>
         result(s) for &ldquo;<span><bdi th:text="${q}"></bdi></span>&rdquo;
     </p>
@@ -23,8 +23,8 @@
                       th:text="${p.isLowStock() ? 'Low: ' + p.stockQuantity : 'Stock: ' + p.stockQuantity}">Stock</span>
             </div>
             <button th:unless="${p.isOutOfStock()}"
-                    class="btn btn-primary mt-3 h-11"
-                    th:attr="hx-post=@{/pos/cart/add/{id}(id=${p.id})}" hx-target="#cart-panel" hx-swap="innerHTML">
+                    type="button" class="btn btn-primary mt-3 h-11"
+                    th:attr="data-post=@{/pos/cart/add/{id}(id=${p.id})}">
                 <svg th:replace="~{fragments/icons :: plus('h-4 w-4')}"></svg>
                 Add
             </button>
@@ -52,10 +52,12 @@
     </div>
 </th:block>
 
-<!-- ============ Cart panel inner content ============ -->
+<!-- ============ Cart panel inner content ============
+     pos.js shows the answer part by part: everything outside a data-cart-part stays as it is.
+     "list" parts are shown at once, "amounts" when nothing is waiting to be sent. -->
 <th:block th:fragment="cartInner">
 
-    <div class="card-header shrink-0">
+    <div class="card-header shrink-0" id="cart-head" data-cart-part="list">
         <h2 class="text-sm font-semibold text-slate-800">Current sale</h2>
         <div class="flex items-center gap-1.5">
             <span class="badge badge-primary tabular-nums"
@@ -70,7 +72,7 @@
         </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="min-h-0 flex-1 overflow-y-auto" id="cart-lines" data-cart-part="list">
         <div class="space-y-2 px-4 py-3" th:if="${!cart.lines.isEmpty()}">
             <div th:each="line : ${cart.lines}" class="rounded-md border border-slate-200 p-2.5">
                 <div class="flex items-start justify-between gap-3">
@@ -85,24 +87,20 @@
                 <div class="mt-2 flex items-center justify-between">
                     <div class="flex items-center gap-1.5">
                         <button type="button" class="btn btn-secondary h-11 w-11 px-0" aria-label="Decrease quantity"
-                                th:attr="hx-post=@{/pos/cart/qty/{id}(id=${line.product.id}, qty=${line.quantity - 1})}"
-                                hx-target="#cart-panel" hx-swap="innerHTML">
+                                th:attr="data-post=@{/pos/cart/decrease/{id}(id=${line.product.id})}">
                             <svg th:replace="~{fragments/icons :: minus('h-4 w-4')}"></svg>
                         </button>
                         <input type="number" name="qty" min="1" th:value="${line.quantity}"
                                class="input num h-11 w-16 px-1 text-center" aria-label="Quantity"
-                               th:attr="hx-post=@{/pos/cart/qty/{id}(id=${line.product.id})}"
-                               hx-trigger="change" hx-target="#cart-panel" hx-swap="innerHTML">
+                               th:attr="data-post=@{/pos/cart/qty/{id}(id=${line.product.id})}">
                         <button type="button" class="btn btn-secondary h-11 w-11 px-0" aria-label="Increase quantity"
-                                th:attr="hx-post=@{/pos/cart/qty/{id}(id=${line.product.id}, qty=${line.quantity + 1})}"
-                                hx-target="#cart-panel" hx-swap="innerHTML">
+                                th:attr="data-post=@{/pos/cart/increase/{id}(id=${line.product.id})}">
                             <svg th:replace="~{fragments/icons :: plus('h-4 w-4')}"></svg>
                         </button>
                     </div>
                     <button type="button" class="btn btn-ghost h-11 w-11 px-0 text-danger-600 hover:bg-danger-50"
                             aria-label="Remove item"
-                            th:attr="hx-post=@{/pos/cart/remove/{id}(id=${line.product.id})}"
-                            hx-target="#cart-panel" hx-swap="innerHTML">
+                            th:attr="data-post=@{/pos/cart/remove/{id}(id=${line.product.id})}">
                         <svg th:replace="~{fragments/icons :: x('h-4 w-4')}"></svg>
                     </button>
                 </div>
@@ -117,65 +115,71 @@
     </div>
 
     <div class="shrink-0 space-y-3 border-t border-slate-200 px-4 py-4">
-        <div th:if="${checkoutError}"
-             class="flex items-start gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2 text-xs text-danger-700">
-            <svg th:replace="~{fragments/icons :: alert('h-3.5 w-3.5 mt-0.5 shrink-0')}"></svg>
-            <span th:text="${checkoutError}">Error</span>
+        <div class="space-y-3" id="cart-subtotal" data-cart-part="amounts">
+            <div th:if="${checkoutError}"
+                 class="flex items-start gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2 text-xs text-danger-700">
+                <svg th:replace="~{fragments/icons :: alert('h-3.5 w-3.5 mt-0.5 shrink-0')}"></svg>
+                <span th:text="${checkoutError}">Error</span>
+            </div>
+
+            <div class="flex items-center justify-between text-sm">
+                <span class="text-slate-500">Subtotal</span>
+                <span class="font-medium tabular-nums text-slate-800" th:text="${@fmt.money(cart.subtotal)}">0.00</span>
+            </div>
         </div>
 
-        <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500">Subtotal</span>
-            <span class="font-medium tabular-nums text-slate-800" th:text="${@fmt.money(cart.subtotal)}">0.00</span>
-        </div>
-
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" id="cart-discount" data-cart-part="amounts">
             <select name="discountType" class="input h-10 w-32 shrink-0 text-xs"
                     aria-label="Discount type"
-                    th:attr="hx-post=@{/pos/cart/discount}" hx-trigger="change" hx-target="#cart-panel" hx-swap="innerHTML">
+                    th:attr="data-post=@{/pos/cart/discount}">
                 <option th:each="dt : ${discountTypes}" th:value="${dt}"
                         th:text="${dt.name() == 'AMOUNT' ? 'Fixed' : (dt.name() == 'PERCENT' ? 'Percent' : 'No discount')}"
                         th:selected="${cart.discountType == dt}"></option>
             </select>
             <input type="number" name="discountValue" min="0" step="0.01"
-                   th:value="${cart.discountType.name() == 'NONE' ? '' : cart.discountValue}"
+                   th:value="${cart.discountType.name() == 'NONE' or cart.discountValue.signum() == 0 ? '' : cart.discountValue}"
                    th:disabled="${cart.discountType.name() == 'NONE'}"
                    class="input num h-10 min-w-0 flex-1"
                    th:placeholder="${cart.discountType.name() == 'PERCENT' ? '0' : '0.00'}"
                    aria-label="Discount value"
-                   th:attr="hx-post=@{/pos/cart/discount}" hx-trigger="input changed delay:300ms"
-                   hx-target="#cart-panel" hx-swap="innerHTML"
-                   hx-include="select[name='discountType']">
+                   th:attr="data-post=@{/pos/cart/discount}" data-while-typing>
         </div>
 
-        <div class="flex items-baseline justify-between border-t border-slate-200 pt-3">
+        <div class="flex items-baseline justify-between border-t border-slate-200 pt-3" id="cart-total" data-cart-part="amounts">
             <span class="text-sm text-slate-500">Total</span>
             <span class="text-xl font-semibold tabular-nums text-slate-900" th:text="${@fmt.money(cart.total)}">0.00</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2" id="cart-payment" data-cart-part="amounts">
             <button type="button" class="segment"
                     th:classappend="${cart.paymentMethod.name() == 'CASH'} ? 'segment-on' : 'segment-off'"
-                    th:attr="hx-post=@{/pos/cart/payment/CASH}" hx-target="#cart-panel" hx-swap="innerHTML">
+                    th:attr="data-post=@{/pos/cart/payment/CASH}">
                 <svg th:replace="~{fragments/icons :: banknote('h-5 w-5')}"></svg>
                 Cash
             </button>
             <button type="button" class="segment"
                     th:classappend="${cart.paymentMethod.name() == 'CARD'} ? 'segment-on' : 'segment-off'"
-                    th:attr="hx-post=@{/pos/cart/payment/CARD}" hx-target="#cart-panel" hx-swap="innerHTML">
+                    th:attr="data-post=@{/pos/cart/payment/CARD}">
                 <svg th:replace="~{fragments/icons :: card('h-5 w-5')}"></svg>
                 Card
             </button>
         </div>
 
-        <th:block th:if="${cart.paymentMethod.name() == 'CASH'}">
-            <div>
+        <div id="cart-cash" data-cart-part="amounts">
+            <div th:if="${cart.paymentMethod.name() == 'CASH'}">
                 <label class="label" for="cashTendered">Cash tendered</label>
                 <input id="cashTendered" type="number" name="amount" min="0" step="0.01"
                        th:value="${cart.cashTendered}" class="input num h-11 text-base" placeholder="0.00"
-                       th:attr="hx-post=@{/pos/cart/tender}" hx-trigger="input changed delay:300ms"
-                       hx-target="#cart-panel" hx-swap="innerHTML">
+                       th:attr="data-post=@{/pos/cart/tender}" data-while-typing>
             </div>
-            <div class="flex items-baseline justify-between text-sm" th:if="${cart.changeDue != null}">
+            <p class="text-xs text-slate-400" th:if="${cart.paymentMethod.name() == 'CARD'}">
+                Amount will be charged on the customer&rsquo;s card at the terminal.
+            </p>
+        </div>
+
+        <div class="space-y-3" id="cart-finish" data-cart-part="amounts">
+            <div class="flex items-baseline justify-between text-sm"
+                 th:if="${cart.paymentMethod.name() == 'CASH' and cart.changeDue != null}">
                 <span class="text-slate-500">Change due</span>
                 <span th:if="${cart.changeDue >= 0}"
                       class="text-base font-semibold tabular-nums text-success-600"
@@ -184,19 +188,15 @@
                       class="text-base font-semibold tabular-nums text-danger-600"
                       th:text="'Due: ' + ${@fmt.money(cart.changeDue.negate())}">0.00</span>
             </div>
-        </th:block>
-        <p class="text-xs text-slate-400" th:if="${cart.paymentMethod.name() == 'CARD'}">
-            Amount will be charged on the customer&rsquo;s card at the terminal.
-        </p>
-
-        <input type="hidden" id="checkoutKey" name="checkoutKey" th:value="${checkoutKey}">
-        <input type="hidden" id="expectedTotal" name="expectedTotal" th:value="${cart.total}">
-        <button type="button" class="btn btn-primary h-12 w-full text-base font-semibold" data-loading
-                th:disabled="${cart.lines.isEmpty()
-                    or (cart.paymentMethod.name() == 'CASH' and (cart.cashTendered == null or cart.changeDue < 0))}"
-                th:attr="hx-post=@{/pos/checkout}" hx-include="#checkoutKey, #expectedTotal" hx-target="#cart-panel" hx-swap="innerHTML">
-            Complete sale
-        </button>
+            <input type="hidden" id="checkoutKey" name="checkoutKey" th:value="${checkoutKey}">
+            <input type="hidden" id="expectedTotal" name="expectedTotal" th:value="${cart.total}">
+            <button type="button" class="btn btn-primary h-12 w-full text-base font-semibold"
+                    th:disabled="${cart.lines.isEmpty()
+                        or (cart.paymentMethod.name() == 'CASH' and (cart.cashTendered == null or cart.changeDue < 0))}"
+                    th:attr="data-checkout=@{/pos/checkout}">
+                Complete sale
+            </button>
+        </div>
     </div>
 </th:block>
 

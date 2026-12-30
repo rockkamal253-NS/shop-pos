@@ -167,6 +167,9 @@
 }
 .toast button:hover { color: #475569; }
 .toast.hide { opacity: 0; transition: opacity 0.2s ease; }
+/* The register: away from the cart, and taps go through to the buttons below. */
+#toast-container.toasts-register { top: auto; right: auto; bottom: 1rem; left: 1rem; pointer-events: none; }
+.toasts-register .toast button { pointer-events: auto; }
 @keyframes toast-in {
     from { opacity: 0; transform: translateY(-4px); }
     to   { opacity: 1; transform: none; }

@@ -18,6 +18,10 @@
             return;
         }
         type = type || 'success';
+        if (container.classList.contains('toasts-register')) {
+            // Many messages come while scanning. The newest one is enough, but errors stay to be read.
+            container.querySelectorAll('.toast:not(.toast-error)').forEach(removeToast);
+        }
         var el = document.createElement('div');
         el.className = 'toast toast-' + type;
         el.setAttribute('role', 'status');
@@ -108,23 +112,6 @@
         cancel.addEventListener('click', onCancelClick);
         dialog.showModal();
     }
-
-    /* ---------- Button loading states for HTMX requests ---------- */
-    document.body.addEventListener('htmx:beforeRequest', function (e) {
-        var btn = e.detail.elt.closest ? e.detail.elt.closest('button') : null;
-        if (btn && btn.disabled !== undefined && btn.hasAttribute('data-loading')) {
-            btn.disabled = true;
-            var spinner = document.createElement('span');
-            spinner.className = 'spinner';
-            btn.prepend(spinner);
-            setTimeout(function () { // safety: never leave a button stuck
-                btn.disabled = false;
-                if (spinner.parentNode) {
-                    spinner.remove();
-                }
-            }, 8000);
-        }
-    });
 
     window.addEventListener('load', function () {
         var container = document.getElementById('toast-container');

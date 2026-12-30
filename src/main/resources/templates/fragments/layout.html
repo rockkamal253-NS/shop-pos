@@ -124,6 +124,7 @@
 <!-- Toast container -->
 <div id="toast-container"
      class="fixed right-4 top-20 z-50 flex w-80 flex-col gap-2"
+     th:classappend="${pageTitle == 'Register'} ? 'toasts-register'"
      aria-live="polite"
      th:attr="data-toast-success=${toastSuccess}, data-toast-error=${toastError}"></div>
 

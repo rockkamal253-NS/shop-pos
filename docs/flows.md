@@ -97,15 +97,18 @@ sequenceDiagram
     end
     alt found, active and in stock
         Pos->>Carts: add(session, productId)
-        Carts-->>Pos: "Added name" or "Only N in stock - cart quantity not increased."
-    else found but inactive or out of stock
-        Carts-->>Pos: BusinessRuleException - "name" is inactive. / is out of stock.
+        Carts-->>Pos: "Added name"
+    else found, but inactive, out of stock or all units already in the cart
+        Carts-->>Pos: BusinessRuleException - is inactive / is out of stock / Only N in stock
         Pos-->>Cashier: error toast
     else not found
-        Pos-->>Cashier: toast - No exact match for "term" - use the search below.
+        Pos-->>Cashier: error toast - No exact match for "term", and the search results for it
     end
     Pos-->>Cashier: refreshed cart and product grid
 ```
+
+The scan box is emptied at the moment of Enter, and scans wait in a queue in the browser, so scanning faster than the
+server answers loses nothing (see [architecture.md](architecture.md#how-an-htmx-request-works)).
 
 ## Void a sale (UC16)
 

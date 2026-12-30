@@ -95,7 +95,7 @@ public class CartService {
         Cart cart = getCart(session);
         int current = cart.getItems().getOrDefault(productId, 0);
         if (current >= product.getStockQuantity()) {
-            return "Only " + product.getStockQuantity() + " in stock — cart quantity not increased.";
+            throw new BusinessRuleException("Only " + product.getStockQuantity() + " in stock — cart quantity not increased.");
         }
         cart.getItems().put(productId, current + 1);
         return "Added " + FormatService.isolate(product.getName());
