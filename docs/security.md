@@ -178,13 +178,17 @@ flowchart TD
 ## Audit log
 
 Important events are saved in the `audit_log` table (migration V4) by `AuditService`. The app only ever
-inserts rows; the one exception is the nightly purge of old login rows.
+inserts rows; the one exception is the nightly purge of old login and cart rows.
 
 | Event (`action`) | Recorded by |
 |---|---|
 | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LIMIT_REACHED` | `AuthenticationEventListener` (and `AccountService` for `LOGIN_FAILED` / `LOGIN_LIMIT_REACHED` on a wrong current password) |
 | `USER_CREATED`, `USER_PASSWORD_RESET`, `USER_ENABLED`, `USER_DISABLED` | `AdminUserController` |
 | `PASSWORD_CHANGED` (own password) | `AccountService` |
+| `CART_ITEM_REMOVED` (old and new quantity, value; `reason=stock` when the stock ran out) | `CartService`, for every lowered or removed quantity |
+| `CART_CLEARED` (units, value, products) | `CartService.discard` |
+| `CART_ABANDONED` (units, value, products) | `AbandonedCartListener`, when a session ends with items in the cart: sign-out, expired login, disabled account |
+| `SALE_DISCOUNTED` (type, value, amount, total) | `SaleService.completeSale` |
 | `SALE_VOIDED` (total, item count and reason) | `SaleService.voidSale` |
 | `SALE_RETURNED` (refund, payment, units, restocked and reason) | `SaleReturnService.returnItems` |
 | `PRODUCT_CREATED`, `PRODUCT_UPDATED` (old -> new value of each changed field), `PRODUCT_DELETED` | `ProductService` |
@@ -202,7 +206,10 @@ inserts rows; the one exception is the nightly purge of old login rows.
   username per minute and 20 rows per minute in total; `LOGIN_LIMIT_REACHED` has its own limit of 10 rows per
   minute in total. Suppressed rows are counted in a log warning.
 - `AuditPurgeJob` runs every day at 03:00 (shop time zone) and deletes `LOGIN_SUCCESS`, `LOGIN_FAILED` and
-  `LOGIN_LIMIT_REACHED` rows older than 90 days (`app.audit.login-retention-days`). All other rows are kept.
+  `LOGIN_LIMIT_REACHED` rows older than 90 days (`app.audit.login-retention-days`), and the three
+  `CART_...` rows older than 365 days (`app.audit.cart-retention-days`). All other rows are kept.
+- Cart rows are saved before the cart changes. If a row cannot be saved, the item stays in the cart. Only a session
+  that ends cannot wait: then the failure is logged. A cart that is lost in a crash or a restart leaves no row.
 - Decimal number inputs over 40 characters or with an extreme exponent are refused by `SafeDecimalConverter`
   before parsing or any calculation (registered as both a Spring `Converter` and a custom `PropertyEditor` via
   `@InitBinder` so Spring never falls back to `CustomNumberEditor`).

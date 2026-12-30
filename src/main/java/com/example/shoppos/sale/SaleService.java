@@ -158,6 +158,12 @@ public class SaleService {
             products.saveAndFlush(product);
             inventory.record(product, MovementType.SALE, -qty, reference, cashier, "Sold at register");
         }
+        if (totals.discountAmount().signum() > 0) {
+            auditService.record(AuditAction.SALE_DISCOUNTED, "SALE", sale.getId(), "Sale #" + sale.getId(),
+                    "type=" + cart.getDiscountType() + " value=" + cart.getDiscountValue().toPlainString()
+                            + " discount=" + totals.discountAmount().toPlainString()
+                            + " total=" + totals.total().toPlainString());
+        }
         return sale;
     }
 
